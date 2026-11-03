@@ -5,19 +5,16 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "RealMaterialDataAsset.h"
-#include "RealProjectileDataAsset.generated.h"
+#include "ProjectileProfileDataAsset.generated.h"
 
 UCLASS(BlueprintType, Blueprintable)
-class FUMTWO_API URealProjectileDataAsset : public UDataAsset
+class FUMTWO_API UProjectileProfileDataAsset : public UDataAsset
 {
 	GENERATED_BODY()
 
 public:
 	UPROPERTY(EditAnywhere)
-	const TObjectPtr<URealMaterialDataAsset> Material{};
-
-	UPROPERTY(EditAnywhere)
-	double Mass = 1.0;
+	double Length = 1.0;
 
 	UPROPERTY(EditAnywhere)
 	double Caliber = 1.0;

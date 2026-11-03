@@ -5,9 +5,42 @@
 
 class IRealProjectileInterface;
 class IRealTargetInterface;
+class UProjectileProfileDataAsset;
+class URealMaterialDataAsset;
 
-class RealSolver
+struct FResult
+{
+    FVector ProjectileVelocity{};
+    double Penetration{};
+};
+
+struct FParametersAT
+{
+    double ProjectileDensity = 0.0;
+    double TargetDensity = 0.0;
+    double ProjectileYieldStrength = 0.0;
+    double TargetResistance = 0.0;
+    double ProjectileLength = 0.0;
+    double ProjectileSpeed = 0.0;
+    double CriticalSpeed = 0.0;
+};
+
+struct FStateAT
+{
+    double ProjectileSpeed{};
+    double ProjectileLength{};
+    double PenetrationDepth{};
+};
+
+class FRealSolver
 { 
 public:
-	static void Solve(IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult);
+	static void Solve(const IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult);
+
+private:
+    static FResult SolveRigid(const double RigidTargetResistance, const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal);
+    
+    static FResult SolveDeformable(const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal);
+    
+    static FStateAT CalculateAT(const FParametersAT& Params, double TimeStep = 1e-5);
 };

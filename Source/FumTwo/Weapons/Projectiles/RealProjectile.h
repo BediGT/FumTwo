@@ -6,12 +6,11 @@
 #include "GameFramework/Actor.h"
 #include "Projectile.h"
 #include "../../Interfaces/RealProjectileInterface.h"
-#include "../../DataAssets/RealProjectileDataAsset.h"
 #include "RealProjectile.generated.h"
 
 class UProjectileMovementComponent;
 class UStaticMeshComponent;
-class URealProjectileDataAsset;
+class UProjectileProfileDataAsset;
 
 UCLASS()
 class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInterface
@@ -19,15 +18,16 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
-	const TObjectPtr<URealProjectileDataAsset> ProjectileProperties{};
+	const TObjectPtr<UProjectileProfileDataAsset> Profile{};
+	
+	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
+	const TObjectPtr<URealMaterialDataAsset> Material{};
 
 	UPROPERTY(EditAnywhere, Category = "Debug Options")
 	bool bDrawPath = false;
 
 	bool bOverlapped = false;
-
 	FVector LastPosition{};
-
 	FString CsvData{};
 
 public:	
@@ -57,6 +57,9 @@ public:
 	void UpdateBullet(float DeltaTime);
 	void DrawPath();
 
-	virtual const URealProjectileDataAsset* GetProjectileProperties() const override;
-	virtual const FVector GetProjectileVelocity() const override;
+	virtual const UProjectileProfileDataAsset* GetProfile() const override;
+	virtual const URealMaterialDataAsset* GetMaterial() const override;
+	virtual const FVector GetProjVelocity() const override;
+	virtual void SetVelocity(const FVector& NewVelocity) const override;
+	virtual double GetLength() const override;
 };

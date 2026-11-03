@@ -1,6 +1,6 @@
-#include "RealProjectileDataAsset.h"
+#include "ProjectileProfileDataAsset.h"
 
-void URealProjectileDataAsset::CalculateProperties()
+void UProjectileProfileDataAsset::CalculateProperties()
 {
 	CrossArea = PI * FMath::Square(Caliber * 0.5);
 	
@@ -8,14 +8,14 @@ void URealProjectileDataAsset::CalculateProperties()
 		EffectiveLength = Mass / (CrossArea * Material->Density);
 }
 
-void URealProjectileDataAsset::PostLoad()
+void UProjectileProfileDataAsset::PostLoad()
 {
 	Super::PostLoad();
 	CalculateProperties();
 }
 
 #if WITH_EDITOR
-void URealProjectileDataAsset::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+void UProjectileProfileDataAsset::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 	CalculateProperties();

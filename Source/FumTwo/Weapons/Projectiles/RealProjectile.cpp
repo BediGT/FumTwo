@@ -38,7 +38,7 @@ void ARealProjectile::OnOverlapBegin(UPrimitiveComponent* OverlappedComp,
 		return;
 
 	SetActorLocation(HitResult.Location);
-	RealSolver::Solve(this, RealTarget, HitResult);
+	FRealSolver::Solve(this, RealTarget, HitResult);
 	bOverlapped = true;
 }
 
@@ -63,14 +63,14 @@ void ARealProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ARealProjectile::UpdateBullet(float DeltaTime)
 {
-	if (!ProjectileProperties || !ProjectileMovement)
+	if (!Profile || !ProjectileMovement)
 		return;
 
-	const double SpeedSquared = GetVelocity().SquaredLength() * FMath::Square(0.01); // cm^2 -> m^2
-	const double DragForce = 0.5f * ProjectileProperties->AerodynamicCoefficient * Math::AirDensity * ProjectileProperties->CrossArea * SpeedSquared;
-	const double DragDeceleration = DragForce / ProjectileProperties->Mass * 100.0; // -> cm^2
+	const double SpeedSquared = GetProjVelocity().SquaredLength() * FMath::Square(0.01); // cm^2 -> m^2
+	const double DragForce = 0.5f * Profile->AerodynamicCoefficient * Math::AirDensity * Profile->CrossArea * SpeedSquared;
+	const double DragDeceleration = DragForce / Profile->Mass * 100.0; // -> cm^2
 
-	const FVector DragVector = -GetVelocity().GetSafeNormal();
+	const FVector DragVector = -GetProjVelocity().GetSafeNormal();
 	ProjectileMovement->Velocity += DragVector * DragDeceleration * DeltaTime;
 
 	CsvData += FString::Printf(TEXT("%.2f;%.2f;%.2f;%.2f\n"),
@@ -93,12 +93,27 @@ void ARealProjectile::DrawPath()
 	LastPosition = CurrentPosition;
 }
 
-const URealProjectileDataAsset* ARealProjectile::GetProjectileProperties() const
+const UProjectileProfileDataAsset* ARealProjectile::GetProfile() const
 {
-	return ProjectileProperties;
+	return Profile;
 }
 
-const FVector ARealProjectile::GetProjectileVelocity() const
+const URealMaterialDataAsset* ARealProjectile::GetMaterial() const
+{
+	return Material;
+}
+
+const FVector ARealProjectile::GetProjVelocity() const
 {
 	return ProjectileMovement->Velocity;
+}
+
+void ARealProjectile::SetVelocity(const FVector& NewVelocity) const
+{
+	ProjectileMovement->Velocity = NewVelocity;
+}
+
+double ARealProjectile::GetLength() const
+{
+	return Profile->Length;
 }

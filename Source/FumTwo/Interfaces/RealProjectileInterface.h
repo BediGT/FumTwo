@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
-#include "../DataAssets/RealProjectileDataAsset.h"
+#include "../DataAssets/ProjectileProfileDataAsset.h"
 #include <Math/MathFwd.h>
 #include "RealProjectileInterface.generated.h"
 
@@ -19,6 +19,9 @@ class FUMTWO_API IRealProjectileInterface
 	GENERATED_BODY()
 
 public:
-	virtual const URealProjectileDataAsset* GetProjectileProperties() const = 0;
-	virtual const FVector GetProjectileVelocity() const = 0;
+	virtual const UProjectileProfileDataAsset* GetProfile() const = 0;
+	virtual const URealMaterialDataAsset* GetMaterial() const = 0;
+	virtual const FVector GetProjVelocity() const = 0;
+	virtual void SetVelocity(const FVector& NewVelocity) const = 0;
+	virtual double GetLength() const = 0;
 };
