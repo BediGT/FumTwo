@@ -23,10 +23,15 @@ class FUMTWO_API ARealTarget : public AActor, public IRealTargetInterface
 	UPROPERTY(EditAnywhere, Category = "Meshes")
 	FIntVector Dimensions{ 5, 50, 50 };
 
-	FIntVector LastDimensions{ 0, 0, 0};
-
 	UPROPERTY(EditAnywhere, Category = "Physical Properties")
 	const URealMaterialDataAsset* Material{};
+	
+	FIntVector LastDimensions{ 0, 0, 0};
+	
+	double Resistance{};
+	TArray<double> InstancesResistances{};
+	
+	static constexpr double InstanceSize = 0.01;
 	
 public:	
 	ARealTarget();
@@ -40,4 +45,5 @@ public:
 
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
 	virtual const void OnImpact(const FVector& ImpactPoint, const FVector& ImpactDirection, double PenetrationDepthInCm, double Radius) override;
+	virtual double ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) override;
 };

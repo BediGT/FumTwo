@@ -2,6 +2,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "../DataAssets/RealMaterialDataAsset.h"
 #include "Engine/OverlapResult.h"
+#include "../Math/RealSolver.h"
 
 ARealTarget::ARealTarget()
 {
@@ -17,6 +18,12 @@ ARealTarget::ARealTarget()
 void ARealTarget::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	if (Material)
+	{
+		Resistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - 1.0); // 1.0 is for sharp nosed projectiles
+		InstancesResistances.Init(Resistance * FMath::Cube(InstanceSize), Dimensions.X * Dimensions.Y * Dimensions.Z);
+	}
 }
 
 void ARealTarget::OnConstruction(const FTransform& Transform)
@@ -93,16 +100,39 @@ const void ARealTarget::OnImpact(const FVector& ImpactPoint, const FVector& Impa
 		QueryParams
 	);
 
-	for (const auto& OverlapeResult : OverlapResults)
+	for (const auto& OverlapResult : OverlapResults)
 	{
-		if (OverlapeResult.GetActor() != this || !InstancedStaticMesh->IsValidInstance(OverlapeResult.ItemIndex))
+		if (OverlapResult.GetActor() != this || !InstancedStaticMesh->IsValidInstance(OverlapResult.ItemIndex))
 			continue;
 
 		FTransform InstanceTransform{};
-		if (InstancedStaticMesh->GetInstanceTransform(OverlapeResult.ItemIndex, InstanceTransform))
+		if (InstancedStaticMesh->GetInstanceTransform(OverlapResult.ItemIndex, InstanceTransform))
 		{
 			InstanceTransform.SetScale3D(FVector::ZeroVector);
-			InstancedStaticMesh->UpdateInstanceTransform(OverlapeResult.ItemIndex, InstanceTransform);
+			InstancedStaticMesh->UpdateInstanceTransform(OverlapResult.ItemIndex, InstanceTransform);
 		}
 	}
+}
+
+double ARealTarget::ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
+{
+	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || !InstancesResistances.IsValidIndex(Index))
+		return 0.0;
+	
+	FTransform InstanceTransform{};
+	InstancedStaticMesh->GetInstanceTransform(Index, InstanceTransform, true);
+	
+	const double OverlapVolumeCoeff = FRealSolver::CalculateProjAndCubeOverlapCoeff(InstanceTransform.GetLocation(), InstanceTransform.GetRotation(), InstanceSize * 0.5, ProjLocation, ProjDir, ProjRadius);
+	const double EffectiveResistance = InstancesResistances[Index] * OverlapVolumeCoeff;
+	
+	if (PenetrationPotential > EffectiveResistance)
+	{
+		InstancesResistances[Index] = 0.0;
+		InstanceTransform.SetScale3D(FVector::ZeroVector);
+		InstancedStaticMesh->UpdateInstanceTransform(Index, InstanceTransform);
+		return EffectiveResistance;
+	}
+	
+	InstancesResistances[Index] -= PenetrationPotential;
+	return PenetrationPotential;
 }

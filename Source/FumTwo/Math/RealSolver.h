@@ -35,6 +35,10 @@ struct FStateAT
 class FRealSolver
 { 
 public:
+    static double SolveNew(const double ProjKineticEnergy, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius,
+        const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
+    static double CalculateProjAndCubeOverlapCoeff(const FVector& CubeCenter, const FQuat& CubeRotation, double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, double ProjRadius);
+    
 	static void Solve(const IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult);
 
 private:

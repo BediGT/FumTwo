@@ -3,11 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
 #include "Projectile.h"
 #include "../../Interfaces/RealProjectileInterface.h"
 #include "RealProjectile.generated.h"
 
+class IRealTargetInterface;
 class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UProjectileProfileDataAsset;
@@ -22,19 +22,26 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
 	const TObjectPtr<URealMaterialDataAsset> Material{};
+	
+	double Mass{};
+	
+	TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>> OverlapResults{};
 
 	UPROPERTY(EditAnywhere, Category = "Debug Options")
 	bool bDrawPath = false;
 
-	bool bOverlapped = false;
 	FVector LastPosition{};
 	FString CsvData{};
 
 public:	
 	ARealProjectile();
 
-	virtual void Tick(float DeltaTime) override;
+protected:
+	virtual void BeginPlay() override;
 
+public:
+	virtual void Tick(float DeltaTime) override;
+	
 	virtual void OnOverlapBegin(
 		UPrimitiveComponent* OverlappedComp,
 		AActor* OtherActor,
@@ -44,22 +51,17 @@ public:
 		const FHitResult& OverlapResult
 	) override;
 
-	virtual void OnHit(
-		UPrimitiveComponent* HitComp,
-		AActor* OtherActor,
-		UPrimitiveComponent* OtherComp,
-		FVector NormalImpulse,
-		const FHitResult& Hit
-	) override;
-
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-
-	void UpdateBullet(float DeltaTime);
-	void DrawPath();
 
 	virtual const UProjectileProfileDataAsset* GetProfile() const override;
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
 	virtual const FVector GetProjVelocity() const override;
 	virtual void SetVelocity(const FVector& NewVelocity) const override;
 	virtual double GetLength() const override;
+	virtual FVector GetLocation() const override;
+	
+private:
+	void UpdateProjectile(float DeltaTime);
+	void UpdatePenetrationPotential();
+	void DrawPath();
 };

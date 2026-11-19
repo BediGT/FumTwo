@@ -24,4 +24,5 @@ public:
 	virtual const FVector GetProjVelocity() const = 0;
 	virtual void SetVelocity(const FVector& NewVelocity) const = 0;
 	virtual double GetLength() const = 0;
+	virtual FVector GetLocation() const = 0;
 };

@@ -5,7 +5,82 @@
 #include <Math/MathFwd.h>
 #include <Engine/Engine.h>
 
-#include "Projects.h"
+
+double FRealSolver::SolveNew(const double ProjKineticEnergy, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius,
+	const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
+{
+	if (OverlapResults.IsEmpty() || ProjKineticEnergy <= 0.0)
+		return ProjKineticEnergy;
+	
+	double NewKineticEnergy = ProjKineticEnergy;
+	
+	for (auto& [Target, OverlapResult] : OverlapResults)
+	{
+		if (!Target.IsValid())
+			continue;
+		
+		NewKineticEnergy -= Target->ApplyDamageToInstance(NewKineticEnergy, OverlapResult.Item, ProjLocation, ProjDir, ProjRadius);
+		if (FMath::IsNearlyZero(NewKineticEnergy))
+			break;
+	}
+	
+	return NewKineticEnergy;
+}
+
+double FRealSolver::CalculateProjAndCubeOverlapCoeff(const FVector& CubeCenter, const FQuat& CubeRotation, const double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
+{
+    const FVector DirLocal = CubeRotation.UnrotateVector(ProjDir).GetSafeNormal();
+    if (DirLocal.IsNearlyZero() || ProjRadius <= DOUBLE_KINDA_SMALL_NUMBER || CubeHalfSize <= DOUBLE_KINDA_SMALL_NUMBER)
+        return 0.0;
+
+    const FVector OriginLocal = CubeRotation.UnrotateVector(ProjLocation - CubeCenter);
+
+    const double ExpandedHalf = CubeHalfSize + ProjRadius;
+    double TEnter = -DOUBLE_BIG_NUMBER;
+    double TExit = DOUBLE_BIG_NUMBER;
+
+    for (int32 i = 0; i < 3; ++i)
+    {
+        if (FMath::IsNearlyZero(DirLocal[i]))
+        {
+            if (FMath::Abs(OriginLocal[i]) > ExpandedHalf)
+                return 0.0;
+        }
+        else
+        {
+            const double InvDir = 1.0 / DirLocal[i];
+            double T1 = (-ExpandedHalf - OriginLocal[i]) * InvDir;
+            double T2 = (ExpandedHalf - OriginLocal[i]) * InvDir;
+            if (T1 > T2)
+                Swap(T1, T2);
+
+            TEnter = FMath::Max(TEnter, T1);
+            TExit = FMath::Min(TExit, T2);
+
+            if (TEnter > TExit)
+                return 0.0;
+        }
+    }
+
+    const double PathLength = TExit - TEnter;
+    if (PathLength <= 0.0)
+        return 0.0;
+
+    const FVector MidPoint = OriginLocal + DirLocal * (0.5f * (TEnter + TExit));
+    const FVector ClampedPoint(
+        FMath::Clamp(MidPoint.X, -CubeHalfSize, CubeHalfSize),
+        FMath::Clamp(MidPoint.Y, -CubeHalfSize, CubeHalfSize),
+        FMath::Clamp(MidPoint.Z, -CubeHalfSize, CubeHalfSize)
+    );
+
+    const double DistToCube = FVector::Dist(MidPoint, ClampedPoint);
+    const double Coverage = FMath::Clamp(1.0 - (DistToCube / ProjRadius), 0.0, 1.0);
+
+    const double Volume = PathLength * (PI * FMath::Square(ProjRadius) * Coverage);
+    const double MaxCubeVolume = FMath::Pow(2.0 * CubeHalfSize, 3.0);
+	
+	return FMath::Clamp(Volume / MaxCubeVolume, 0.0, 1.0);
+}
 
 void FRealSolver::Solve(const IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult)
 {
@@ -86,6 +161,8 @@ FResult FRealSolver::SolveRigid(const double RigidTargetResistance, const IRealP
 	const double ProjectileRadiusInCm = ProjectileProperties->Caliber * 0.5 * 100.0;
 		
 	// Projectile->SetProjectileVelocity(ProjectileVelocity); V_bl?
+	
+	return {};
 }
 
 FResult FRealSolver::SolveDeformable(const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal)

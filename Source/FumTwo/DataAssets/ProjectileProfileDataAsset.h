@@ -14,7 +14,7 @@ class FUMTWO_API UProjectileProfileDataAsset : public UDataAsset
 
 public:
 	UPROPERTY(EditAnywhere)
-	double Length = 1.0;
+	double EffectiveLength = 1.0;
 
 	UPROPERTY(EditAnywhere)
 	double Caliber = 1.0;
@@ -26,7 +26,6 @@ public:
 	double AerodynamicCoefficient = 1.0;
 
 	double CrossArea = 1.0;
-	double EffectiveLength = 1.0;
 
 private:
 	void CalculateProperties();
