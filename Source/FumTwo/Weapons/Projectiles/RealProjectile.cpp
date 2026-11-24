@@ -2,8 +2,6 @@
 
 
 #include "RealProjectile.h"
-
-#include "SceneRenderTargetParameters.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "../../Math/Constants.h"
@@ -21,6 +19,8 @@ void ARealProjectile::BeginPlay()
 	
 	if (Profile && Material)
 		Mass =  Profile->EffectiveLength * Profile->CrossArea * Material->Density;
+	
+	LastPosition = GetActorLocation();
 }
 
 void ARealProjectile::Tick(float DeltaTime)
@@ -76,27 +76,53 @@ void ARealProjectile::UpdateProjectile(float DeltaTime)
 
 void ARealProjectile::UpdatePenetrationPotential()
 {
-	if (OverlapResults.IsEmpty() || !ProjectileMovement || !Profile)
+	if (OverlapResults.IsEmpty() || !ProjectileMovement || !Profile || !Material)
 		return;
 	
 	const FVector ProjLocation = GetActorLocation();
 	const FVector Velocity = ProjectileMovement->Velocity;
-	const FVector ProjDir = ProjectileMovement->Velocity.GetSafeNormal();
+	const FVector ProjDir = Velocity.GetSafeNormal();
 	
-	OverlapResults.Sort([&](const auto& A, const auto& B)
+	auto ClosestPair = OverlapResults[0];
+	double MinDistance = FVector::DotProduct(ClosestPair.Value.ImpactPoint - ProjLocation, ProjDir);
+	for (const auto& Pair : OverlapResults)
 	{
-		const double DistA = FVector::DotProduct(A.Value.ImpactPoint - ProjLocation, ProjDir);
-		const double DistB = FVector::DotProduct(B.Value.ImpactPoint - ProjLocation, ProjDir);
+		const double Distance = FVector::DotProduct(Pair.Value.ImpactPoint - ProjLocation, ProjDir);
+		if (Distance >= MinDistance)
+			continue;
 		
-		return DistA < DistB;
-	});
+		MinDistance = Distance;
+		ClosestPair = Pair;
+	}
+	
+	if (IsRicochetPossible(ClosestPair.Value.ImpactPoint, ProjDir, Material->Density, Velocity.SquaredLength() * 1e-4, ClosestPair.Key->GetResistance()))
+	{
+		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ClosestPair.Value.ImpactNormal);
+		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ClosestPair.Value.ImpactNormal;
+		ProjectileMovement->Velocity -= 0.95 * ProjectileVelocityAlongImpactNormal;
+		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e-2 * ClosestPair.Value.ImpactNormal);
+	}
+	else
+	{
+		OverlapResults.Sort([&](const auto& A, const auto& B)
+		{
+			const double DistA = FVector::DotProduct(A.Value.ImpactPoint - ProjLocation, ProjDir);
+			const double DistB = FVector::DotProduct(B.Value.ImpactPoint - ProjLocation, ProjDir);
+			
+			return DistA < DistB;
+		});
 
-	double KineticEnergy = Mass * Velocity.SquaredLength() * 1e-6 * 0.5; // cm -> m
-	KineticEnergy = FRealSolver::SolveNew(KineticEnergy, GetActorLocation(), ProjDir, Profile->Caliber, OverlapResults);
-	const double NewVelocity = FMath::Sqrt(KineticEnergy / Mass * 2.0) * 1e3;
-	ProjectileMovement->Velocity = ProjDir * NewVelocity;
+		double KineticEnergy = Mass * Velocity.SquaredLength() * 1e-4 * 0.5; // cm -> m
+		KineticEnergy = FRealSolver::SolveNew(KineticEnergy, GetActorLocation(), ProjDir, Profile->Caliber, OverlapResults);
+	
+		const double NewVelocity = FMath::Sqrt(KineticEnergy / Mass * 2.0) * 1e2;
+		ProjectileMovement->Velocity = ProjDir * NewVelocity;
+	}
 	
 	OverlapResults.Empty();
+	
+	if (ProjectileMovement->Velocity.SquaredLength() <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+		Destroy();
 }
 
 void ARealProjectile::DrawPath()
@@ -105,13 +131,21 @@ void ARealProjectile::DrawPath()
 		return;
 	
 	const FVector CurrentPosition = GetActorLocation();
-
-	if (LastPosition.Equals(FVector::ZeroVector, 10e-6))
-		LastPosition = CurrentPosition;
-
 	DrawDebugSphere(GetWorld(), CurrentPosition, 1.f, 1, FColor::Red, false, 20.f, 0, 1.f);
 	DrawDebugLine(GetWorld(), LastPosition, CurrentPosition, FColor::Green, false, 20.f, 0, 0.5f);
 	LastPosition = CurrentPosition;
+}
+
+bool ARealProjectile::IsRicochetPossible(const FVector& ImpactNormal, const FVector& NormProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance)
+{
+	const double RicochetFactor = ProjDensity * ProjSpeedSquared / Resistance;
+	
+	const double Dot = FVector::DotProduct(NormProjDir, ImpactNormal);
+	const double ASq = NormProjDir.SquaredLength();
+	const double BSq = ImpactNormal.SquaredLength();
+	
+	const double TanSquared = (ASq * BSq - Dot * Dot) / (Dot * Dot);
+	return TanSquared > RicochetFactor;
 }
 
 const UProjectileProfileDataAsset* ARealProjectile::GetProfile() const

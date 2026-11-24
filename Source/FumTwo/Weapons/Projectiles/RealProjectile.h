@@ -64,4 +64,6 @@ private:
 	void UpdateProjectile(float DeltaTime);
 	void UpdatePenetrationPotential();
 	void DrawPath();
+	
+	static bool IsRicochetPossible(const FVector& ImpactNormal, const FVector& NormProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance);
 };

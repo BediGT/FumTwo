@@ -31,8 +31,6 @@ class FUMTWO_API ARealTarget : public AActor, public IRealTargetInterface
 	double Resistance{};
 	TArray<double> InstancesResistances{};
 	
-	static constexpr double InstanceSize = 0.01;
-	
 public:	
 	ARealTarget();
 
@@ -44,6 +42,6 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
-	virtual const void OnImpact(const FVector& ImpactPoint, const FVector& ImpactDirection, double PenetrationDepthInCm, double Radius) override;
+	virtual const double GetResistance() override;
 	virtual double ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) override;
 };
