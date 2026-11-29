@@ -72,12 +72,12 @@ const URealMaterialDataAsset* ARealTarget::GetMaterial() const
 	return Material;
 }
 
-const double ARealTarget::GetResistance()
+const double ARealTarget::GetRigidResistance()
 {
 	return Resistance;
 }
 
-double ARealTarget::ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
+double ARealTarget::ApplyDamageToInstance(const double KineticEnergy, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
 {
 	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || !InstancesResistances.IsValidIndex(Index))
 		return 0.0;
@@ -88,7 +88,7 @@ double ARealTarget::ApplyDamageToInstance(const double PenetrationPotential, con
 	const double OverlapVolumeCoeff = FRealSolver::CalculateProjAndCubeOverlapCoeff(InstanceTransform.GetLocation(), InstanceTransform.GetRotation(), Math::InstanceSize * 0.5, ProjLocation, ProjDir, ProjRadius * 100.0 /*to Cm*/);
 	const double EffectiveResistance = InstancesResistances[Index] * OverlapVolumeCoeff;
 	
-	if (PenetrationPotential > EffectiveResistance)
+	if (KineticEnergy > EffectiveResistance)
 	{
 		InstancesResistances[Index] = 0.0;
 		InstanceTransform.SetScale3D(FVector::ZeroVector);
@@ -96,6 +96,6 @@ double ARealTarget::ApplyDamageToInstance(const double PenetrationPotential, con
 		return EffectiveResistance;
 	}
 	
-	InstancesResistances[Index] -= PenetrationPotential;
-	return PenetrationPotential;
+	InstancesResistances[Index] -= KineticEnergy;
+	return KineticEnergy;
 }

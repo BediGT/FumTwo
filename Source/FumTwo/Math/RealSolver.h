@@ -32,19 +32,25 @@ struct FStateAT
     double PenetrationDepth{};
 };
 
+struct FProjectileArgs
+{
+    double Speed{};
+    double Length{};
+    double Radius{};
+    double KineticEnergy{};
+    double YieldStrength{};
+    FVector Location{};
+    FVector Direction{};
+};
+
 class FRealSolver
 { 
 public:
-    static double SolveNew(const double ProjKineticEnergy, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius,
-        const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
-    static double CalculateProjAndCubeOverlapCoeff(const FVector& CubeCenter, const FQuat& CubeRotation, double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, double ProjRadius);
-    
-	static void Solve(const IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult);
+    static double SolveNew(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
 
 private:
-    static FResult SolveRigid(const double RigidTargetResistance, const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal);
+    static double CalculateProjAndCubeOverlapCoeff(const FVector& CubeCenter, const FQuat& CubeRotation, double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, double ProjRadius);
     
     static FResult SolveDeformable(const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal);
-    
     static FStateAT CalculateAT(const FParametersAT& Params, double TimeStep = 1e-5);
 };

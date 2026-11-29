@@ -65,5 +65,5 @@ private:
 	void UpdatePenetrationPotential();
 	void DrawPath();
 	
-	static bool IsRicochetPossible(const FVector& ImpactNormal, const FVector& NormProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance);
+	static bool IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance);
 };

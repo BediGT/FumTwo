@@ -6,20 +6,28 @@
 #include <Engine/Engine.h>
 
 
-double FRealSolver::SolveNew(const double ProjKineticEnergy, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius,
-	const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
+double FRealSolver::SolveNew(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
 {
-	if (OverlapResults.IsEmpty() || ProjKineticEnergy <= 0.0)
-		return ProjKineticEnergy;
+	if (OverlapResults.IsEmpty() || ProjArgs.KineticEnergy <= 0.0)
+		return ProjArgs.KineticEnergy;
 	
-	double NewKineticEnergy = ProjKineticEnergy;
+	double NewKineticEnergy = ProjArgs.KineticEnergy;
+	double Length = ProjArgs.Length;
 	
 	for (auto& [Target, OverlapResult] : OverlapResults)
 	{
 		if (!Target.IsValid())
 			continue;
 		
-		NewKineticEnergy -= Target->ApplyDamageToInstance(NewKineticEnergy, OverlapResult.Item, ProjLocation, ProjDir, ProjRadius);
+		if (ProjArgs.YieldStrength > Target->GetRigidResistance())
+		{
+			NewKineticEnergy -= Target->ApplyDamageToInstance(NewKineticEnergy, OverlapResult.Item, ProjArgs.Location, ProjArgs.Direction, ProjArgs.Radius);
+		}
+		else
+		{
+			
+		}
+		
 		if (FMath::IsNearlyZero(NewKineticEnergy))
 			break;
 	}
@@ -85,89 +93,6 @@ double FRealSolver::CalculateProjAndCubeOverlapCoeff(const FVector& CubeCenter, 
 
     const double CubeVolume = FMath::Pow(2.0 * H, 3.0);
     return FMath::Clamp(Volume / CubeVolume, 0.0, 1.0);
-}
-
-void FRealSolver::Solve(const IRealProjectileInterface* Projectile, IRealTargetInterface* Target, const FHitResult& HitResult)
-{
-	if (!Projectile || !Target)
-		return;
-
-	const UProjectileProfileDataAsset* ProjectileProperties = Projectile->GetProfile();
-	if (!ProjectileProperties)
-		return;
-	
-	const URealMaterialDataAsset* ProjectileMaterial = Projectile->GetMaterial();
-	if (!ProjectileMaterial)
-		return;
-	
-	const URealMaterialDataAsset* TargetMaterial = Target->GetMaterial();
-	if (!TargetMaterial)
-		return;
-	
-	const double RigidTargetResistance =
-		TargetMaterial->YieldStrength * (1.1 * FMath::Loge(TargetMaterial->YoungModulus / TargetMaterial->YieldStrength) - ProjectileProperties->ShapeFactor);
-		
-	const double ProjectileRadius = ProjectileProperties->Caliber * 0.5;
-	
-	if (ProjectileMaterial->YieldStrength > RigidTargetResistance)
-	{
-		const auto& [ProjectileVelocity, Penetration] = SolveRigid(RigidTargetResistance, *Projectile, *Target, HitResult.ImpactNormal);
-		
-		// Target->OnImpact(HitResult.ImpactPoint, ProjectileVelocity, Penetration, ProjectileRadius);
-		Projectile->SetVelocity(ProjectileVelocity);
-		
-		GEngine->AddOnScreenDebugMessage(-1, 8.0f, FColor::Orange, TEXT("Rigid"));
-	}
-	else
-	{
-		const auto& [ProjectileVelocity, Penetration] = SolveDeformable(*Projectile, *Target, HitResult.ImpactNormal);
-		
-		// Target->OnImpact(HitResult.ImpactPoint, ProjectileVelocity, Penetration, ProjectileRadius);
-		Projectile->SetVelocity(ProjectileVelocity);
-		
-		GEngine->AddOnScreenDebugMessage(-1, 8.0f, FColor::Orange, TEXT("Deformable"));
-	}
-}
-
-FResult FRealSolver::SolveRigid(const double RigidTargetResistance, const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal)
-{
-	const auto ProjectileProperties = Projectile.GetProfile();
-	const auto ProjectileMaterial = Projectile.GetMaterial();
-	const auto TargetMaterial = Target.GetMaterial();
-	if (!ProjectileProperties || !ProjectileMaterial || !TargetMaterial)
-		return {};
-	
-	const FVector ProjectileDirection = Projectile.GetProjVelocity().GetSafeNormal();
-	const double ProjectileSpeed = Projectile.GetProjVelocity().Length() * 0.01; // cm -> m
-	const double ProjectileSpeedSquared = FMath::Square(ProjectileSpeed);
-	
-	const double RicochetFactor = ProjectileMaterial->Density * ProjectileSpeedSquared / RigidTargetResistance;
-	
-	const double Dot = FVector::DotProduct(ProjectileDirection, ImpactNormal);
-	const double ASq = ProjectileDirection.SquaredLength();
-	const double BSq = ImpactNormal.SquaredLength();
-
-	const double TanSquared = (ASq * BSq - Dot * Dot) / (Dot * Dot);
-	if (TanSquared > RicochetFactor)
-	{
-		FVector ProjectileVelocity = Projectile.GetProjVelocity();
-		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(ProjectileVelocity, ImpactNormal);
-		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ImpactNormal;
-		ProjectileVelocity -= 0.95 * ProjectileVelocityAlongImpactNormal;
-			
-		return {
-			.ProjectileVelocity = ProjectileVelocity,
-			.Penetration = 0.0
-		};
-	}
-
-	const double Penetration = ProjectileMaterial->Density * ProjectileSpeedSquared * ProjectileProperties->EffectiveLength / (2.0 * RigidTargetResistance);
-	const double PenetrationInCm = Penetration * 100.0;
-	const double ProjectileRadiusInCm = ProjectileProperties->Caliber * 0.5 * 100.0;
-		
-	// Projectile->SetProjectileVelocity(ProjectileVelocity); V_bl?
-	
-	return {};
 }
 
 FResult FRealSolver::SolveDeformable(const IRealProjectileInterface& Projectile, const IRealTargetInterface& Target, const FVector& ImpactNormal)

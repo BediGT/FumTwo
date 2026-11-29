@@ -42,6 +42,6 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
-	virtual const double GetResistance() override;
-	virtual double ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) override;
+	virtual const double GetRigidResistance() override;
+	virtual double ApplyDamageToInstance(const double KineticEnergy, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) override;
 };

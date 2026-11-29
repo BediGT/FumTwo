@@ -95,7 +95,7 @@ void ARealProjectile::UpdatePenetrationPotential()
 		ClosestPair = Pair;
 	}
 	
-	if (IsRicochetPossible(ClosestPair.Value.ImpactPoint, ProjDir, Material->Density, Velocity.SquaredLength() * 1e-4, ClosestPair.Key->GetResistance()))
+	if (IsRicochetPossible(ClosestPair.Value.ImpactNormal, ProjDir, Material->Density, Velocity.SquaredLength() * 1e-4, ClosestPair.Key->GetRigidResistance()))
 	{
 		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ClosestPair.Value.ImpactNormal);
 		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ClosestPair.Value.ImpactNormal;
@@ -113,7 +113,18 @@ void ARealProjectile::UpdatePenetrationPotential()
 		});
 
 		double KineticEnergy = Mass * Velocity.SquaredLength() * 1e-4 * 0.5; // cm -> m
-		KineticEnergy = FRealSolver::SolveNew(KineticEnergy, GetActorLocation(), ProjDir, Profile->Caliber, OverlapResults);
+		
+		FProjectileArgs ProjArgs
+		{
+			.Speed = Velocity.Length() * 1e-2,
+			.Length = Profile->EffectiveLength,
+			.Radius = 0.5 * Profile->Caliber,
+			.KineticEnergy = KineticEnergy,
+			.YieldStrength = Material->YieldStrength,
+			.Location = GetActorLocation(),
+			.Direction = ProjDir
+		};
+		KineticEnergy = FRealSolver::SolveNew(ProjArgs, OverlapResults);
 	
 		const double NewVelocity = FMath::Sqrt(KineticEnergy / Mass * 2.0) * 1e2;
 		ProjectileMovement->Velocity = ProjDir * NewVelocity;
@@ -136,15 +147,18 @@ void ARealProjectile::DrawPath()
 	LastPosition = CurrentPosition;
 }
 
-bool ARealProjectile::IsRicochetPossible(const FVector& ImpactNormal, const FVector& NormProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance)
+bool ARealProjectile::IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance)
 {
+	ImpactNormal.Normalize();
+	ProjDir.Normalize();
+	
+	const double Dot = FVector::DotProduct(ProjDir, ImpactNormal);
+	if (FMath::IsNearlyZero(Dot))
+		return false;
+	
+	const double TanSquared = (1.0 - Dot * Dot) / (Dot * Dot); // 1.0 == A.LengthSquared * B.LengthSquared
 	const double RicochetFactor = ProjDensity * ProjSpeedSquared / Resistance;
 	
-	const double Dot = FVector::DotProduct(NormProjDir, ImpactNormal);
-	const double ASq = NormProjDir.SquaredLength();
-	const double BSq = ImpactNormal.SquaredLength();
-	
-	const double TanSquared = (ASq * BSq - Dot * Dot) / (Dot * Dot);
 	return TanSquared > RicochetFactor;
 }
 
