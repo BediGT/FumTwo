@@ -21,8 +21,9 @@ void ARealTarget::BeginPlay()
 	
 	if (Material)
 	{
-		Resistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - 1.0); // 1.0 is for sharp nosed projectiles
-		InstancesResistances.Init(Resistance * FMath::Cube(Math::InstanceSize * 1e-2), Dimensions.X * Dimensions.Y * Dimensions.Z);
+		RigidResistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - 1.0); // 1.0 is for sharp nosed projectiles
+		DeformableResistance = Material->YieldStrength * (2.0/3.0 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) + 1.21);
+		InstancesHP.Init(RigidResistance * FMath::Cube(Math::InstanceSize * 1e-2), Dimensions.X * Dimensions.Y * Dimensions.Z);
 	}
 }
 
@@ -74,28 +75,70 @@ const URealMaterialDataAsset* ARealTarget::GetMaterial() const
 
 const double ARealTarget::GetRigidResistance()
 {
-	return Resistance;
+	return RigidResistance;
+}
+
+const double ARealTarget::GetDeformableResistance()
+{
+	return DeformableResistance;
 }
 
 double ARealTarget::ApplyDamageToInstance(const double KineticEnergy, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
 {
-	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || !InstancesResistances.IsValidIndex(Index))
+	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || !InstancesHP.IsValidIndex(Index))
 		return 0.0;
 	
 	FTransform InstanceTransform{};
 	InstancedStaticMesh->GetInstanceTransform(Index, InstanceTransform, true);
 	
 	const double OverlapVolumeCoeff = FRealSolver::CalculateProjAndCubeOverlapCoeff(InstanceTransform.GetLocation(), InstanceTransform.GetRotation(), Math::InstanceSize * 0.5, ProjLocation, ProjDir, ProjRadius * 100.0 /*to Cm*/);
-	const double EffectiveResistance = InstancesResistances[Index] * OverlapVolumeCoeff;
+	const double EffectiveResistance = InstancesHP[Index] * OverlapVolumeCoeff;
 	
 	if (KineticEnergy > EffectiveResistance)
 	{
-		InstancesResistances[Index] = 0.0;
+		InstancesHP[Index] = 0.0;
 		InstanceTransform.SetScale3D(FVector::ZeroVector);
 		InstancedStaticMesh->UpdateInstanceTransform(Index, InstanceTransform);
 		return EffectiveResistance;
 	}
 	
-	InstancesResistances[Index] -= KineticEnergy;
+	InstancesHP[Index] -= KineticEnergy;
 	return KineticEnergy;
+}
+
+TOptional<double> ARealTarget::GetInstanceHP(const int32 Index)
+{
+	if (!InstancesHP.IsValidIndex(Index))
+		return NullOpt;
+	
+	return InstancesHP[Index];
+}
+
+TOptional<FTransform> ARealTarget::GetInstanceTransform(const int32 Index)
+{
+	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index))
+		return NullOpt;
+	
+	FTransform Transform{};
+	if (InstancedStaticMesh->GetInstanceTransform(Index, Transform, true))
+		return Transform;
+	
+	return NullOpt;
+}
+
+void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
+{
+	if (InstancesHP.IsValidIndex(Index) || !InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || NewHP < 0.0)
+		return;
+	
+	if (FMath::IsNearlyZero(NewHP))
+	{
+		InstancesHP[Index] = 0.0;
+		FTransform Transform{};
+		InstancedStaticMesh->GetInstanceTransform(Index, Transform);
+		Transform.SetScale3D(FVector::Zero());
+		InstancedStaticMesh->UpdateInstanceTransform(Index, Transform);
+	}
+	else
+		InstancesHP[Index] = NewHP;
 }

@@ -1,6 +1,7 @@
 #include "RealSolver.h"
 #include "../Interfaces/RealProjectileInterface.h"
 #include "../Interfaces/RealTargetInterface.h"
+#include "../Math/Constants.h"
 #include <Math/UnrealMathUtility.h>
 #include <Math/MathFwd.h>
 #include <Engine/Engine.h>
@@ -19,9 +20,26 @@ double FRealSolver::SolveNew(const FProjectileArgs& ProjArgs, const TArray<TPair
 		if (!Target.IsValid())
 			continue;
 		
+		auto Transform = Target->GetInstanceTransform(OverlapResult.Item);
+		if (!Transform)
+			continue;
+		
+		auto InstanceHP = Target->GetInstanceHP(OverlapResult.Item);
+		if (!InstanceHP || FMath::IsNearlyZero(InstanceHP.GetValue()))
+			continue;
+		
+		const double OverlapVolumeCoeff = FRealSolver::CalculateProjAndCubeOverlapCoeff(Transform->GetLocation(), Transform->GetRotation(), Math::InstanceSize * 0.5, ProjArgs.Location, ProjArgs.Direction, ProjArgs.Radius * 100.0 /*to Cm*/);
+		
 		if (ProjArgs.YieldStrength > Target->GetRigidResistance())
 		{
-			NewKineticEnergy -= Target->ApplyDamageToInstance(NewKineticEnergy, OverlapResult.Item, ProjArgs.Location, ProjArgs.Direction, ProjArgs.Radius);
+			// NewKineticEnergy -= Target->ApplyDamageToInstance(NewKineticEnergy, OverlapResult.Item, ProjArgs.Location, ProjArgs.Direction, ProjArgs.Radius);
+			
+			const double EffectiveResistance = InstanceHP.GetValue() * OverlapVolumeCoeff;
+			const double AbsorbedEnergy = FMath::Min(NewKineticEnergy, EffectiveResistance);
+			const double NewInstanceHP = (NewKineticEnergy > EffectiveResistance) ? 0.0 : (InstanceHP.GetValue() - AbsorbedEnergy);
+
+			Target->UpdateInstanceState(OverlapResult.Item, NewInstanceHP);
+			NewKineticEnergy -= AbsorbedEnergy;
 		}
 		else
 		{

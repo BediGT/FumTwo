@@ -20,5 +20,9 @@ class FUMTWO_API IRealTargetInterface
 public:
 	virtual const URealMaterialDataAsset* GetMaterial() const = 0;
 	virtual const double GetRigidResistance() = 0;
+	virtual const double GetDeformableResistance() = 0;
 	virtual double ApplyDamageToInstance(const double PenetrationPotential, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) = 0;
+	virtual TOptional<double> GetInstanceHP(const int32 Index) = 0;
+	virtual TOptional<FTransform> GetInstanceTransform(const int32 Index) = 0;
+	virtual void UpdateInstanceState(const int32 Index, const double NewHP) = 0;
 };

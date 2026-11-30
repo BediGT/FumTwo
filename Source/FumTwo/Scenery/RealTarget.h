@@ -28,8 +28,9 @@ class FUMTWO_API ARealTarget : public AActor, public IRealTargetInterface
 	
 	FIntVector LastDimensions{ 0, 0, 0};
 	
-	double Resistance{};
-	TArray<double> InstancesResistances{};
+	double RigidResistance{};
+	double DeformableResistance{};
+	TArray<double> InstancesHP{};
 	
 public:	
 	ARealTarget();
@@ -43,5 +44,9 @@ public:
 
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
 	virtual const double GetRigidResistance() override;
+	virtual const double GetDeformableResistance() override;
 	virtual double ApplyDamageToInstance(const double KineticEnergy, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius) override;
+	virtual TOptional<double> GetInstanceHP(const int32 Index) override;
+	virtual TOptional<FTransform> GetInstanceTransform(const int32 Index) override;
+	virtual void UpdateInstanceState(const int32 Index, const double NewHP) override;
 };
