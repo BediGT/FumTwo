@@ -121,7 +121,8 @@ void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
 		InstancesHP[Index] = 0.0;
 		FTransform Transform{};
 		InstancedStaticMesh->GetInstanceTransform(Index, Transform);
-		Transform.SetScale3D(FVector::Zero());InstancedStaticMesh->UpdateInstanceTransform(Index, Transform, false, true, true);
+		Transform.SetScale3D(FVector::Zero());
+		InstancedStaticMesh->UpdateInstanceTransform(Index, Transform, false, true, true);
 	}
 	else
 		InstancesHP[Index] = NewHP;

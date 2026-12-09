@@ -103,7 +103,10 @@ void ARealProjectile::UpdatePenetrationPotential()
 	}
 	
 	if (!ClosestPair.Key.IsValid())
+	{
+		OverlapResults.Empty();
 		return;
+	}
 
 	const double SpeedSqM2 = Velocity.SquaredLength() * 1e-4;
 	const bool bIsRigid = Material->YieldStrength > ClosestPair.Key->GetRigidResistance();
