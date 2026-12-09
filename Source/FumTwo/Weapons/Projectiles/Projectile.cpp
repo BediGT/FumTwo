@@ -25,6 +25,8 @@ AProjectile::AProjectile()
 	ProjectileMovement->MaxSpeed = 0.f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bSweepCollision = true;
+	
+	InitialLifeSpan = 10.f;
 }
 
 void AProjectile::SetDamageDA(const UDamageDA* NewDamageDA)

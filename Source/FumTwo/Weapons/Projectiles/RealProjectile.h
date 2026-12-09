@@ -23,7 +23,7 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
 	const TObjectPtr<URealMaterialDataAsset> Material{};
 	
-	double Mass{};
+	double Length{};
 	
 	TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>> OverlapResults{};
 
@@ -64,6 +64,7 @@ private:
 	void UpdateProjectile(float DeltaTime);
 	void UpdatePenetrationPotential();
 	void DrawPath();
+	double GetMass() const;
 	
 	static bool IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance);
 };

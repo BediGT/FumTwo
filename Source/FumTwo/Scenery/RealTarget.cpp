@@ -1,8 +1,7 @@
 #include "RealTarget.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "../DataAssets/RealMaterialDataAsset.h"
-#include "../Math/RealSolver.h"
-#include "FumTwo/Math/Constants.h"
+#include "../Math/Utils.h"
 
 ARealTarget::ARealTarget()
 {
@@ -23,7 +22,7 @@ void ARealTarget::BeginPlay()
 	{
 		RigidResistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - 1.0); // 1.0 is for sharp nosed projectiles
 		DeformableResistance = Material->YieldStrength * (2.0/3.0 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) + 1.21);
-		InstancesHP.Init(RigidResistance * FMath::Cube(Math::InstanceSize * 1e-2), Dimensions.X * Dimensions.Y * Dimensions.Z);
+		InstancesHP.Init(RigidResistance * Math::InstanceVol, Dimensions.X * Dimensions.Y * Dimensions.Z);
 	}
 }
 
@@ -83,27 +82,12 @@ const double ARealTarget::GetDeformableResistance()
 	return DeformableResistance;
 }
 
-double ARealTarget::ApplyDamageToInstance(const double KineticEnergy, const int32 Index, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
+const double ARealTarget::GetDensity()
 {
-	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || !InstancesHP.IsValidIndex(Index))
+	if (!Material)
 		return 0.0;
 	
-	FTransform InstanceTransform{};
-	InstancedStaticMesh->GetInstanceTransform(Index, InstanceTransform, true);
-	
-	const double OverlapVolumeCoeff = FRealSolver::CalculateProjAndCubeOverlapCoeff(InstanceTransform.GetLocation(), InstanceTransform.GetRotation(), Math::InstanceSize * 0.5, ProjLocation, ProjDir, ProjRadius * 100.0 /*to Cm*/);
-	const double EffectiveResistance = InstancesHP[Index] * OverlapVolumeCoeff;
-	
-	if (KineticEnergy > EffectiveResistance)
-	{
-		InstancesHP[Index] = 0.0;
-		InstanceTransform.SetScale3D(FVector::ZeroVector);
-		InstancedStaticMesh->UpdateInstanceTransform(Index, InstanceTransform);
-		return EffectiveResistance;
-	}
-	
-	InstancesHP[Index] -= KineticEnergy;
-	return KineticEnergy;
+	return Material->Density;
 }
 
 TOptional<double> ARealTarget::GetInstanceHP(const int32 Index)
@@ -128,7 +112,7 @@ TOptional<FTransform> ARealTarget::GetInstanceTransform(const int32 Index)
 
 void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
 {
-	if (InstancesHP.IsValidIndex(Index) || !InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || NewHP < 0.0)
+	if (!InstancesHP.IsValidIndex(Index) || !InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || NewHP < 0.0)
 		return;
 	
 	if (FMath::IsNearlyZero(NewHP))

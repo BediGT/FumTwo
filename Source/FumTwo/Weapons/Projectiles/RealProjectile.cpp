@@ -4,7 +4,7 @@
 #include "RealProjectile.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "../../Math/Constants.h"
+#include "../../Math/Utils.h"
 #include "../../Math/RealSolver.h"
 #include "../../Interfaces/RealTargetInterface.h"
 
@@ -17,8 +17,8 @@ void ARealProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	if (Profile && Material)
-		Mass =  Profile->EffectiveLength * Profile->CrossArea * Material->Density;
+	if (Profile)
+		Length = Profile->EffectiveLength;
 	
 	LastPosition = GetActorLocation();
 }
@@ -49,18 +49,19 @@ void ARealProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
 
-	FString Directory = FPaths::ProjectSavedDir() / TEXT("Telemetry");
-	FString FilePath = Directory / FString::Printf(TEXT("%s.csv"), *GetName());
+	const FString Directory = FPaths::ProjectSavedDir() / TEXT("Telemetry");
+	const FString FilePath = Directory / FString::Printf(TEXT("%s.csv"), *GetName());
 	FFileHelper::SaveStringToFile(CsvData, *FilePath);
 }
 
 void ARealProjectile::UpdateProjectile(float DeltaTime)
 {
-	if (!Profile || !ProjectileMovement)
+	if (!Profile || !Material || !ProjectileMovement)
 		return;
 	
 	const double SpeedSquared = GetProjVelocity().SquaredLength() * FMath::Square(0.01); // cm^2 -> m^2
 	const double DragForce = 0.5f * Profile->AerodynamicCoefficient * Math::AirDensity * Profile->CrossArea * SpeedSquared;
+	const double Mass = Length * Profile->CrossArea * Material->Density;
 	const double DragDeceleration = DragForce / Mass * 100.0; // -> cm^2
 	
 	const FVector DragVector = -GetProjVelocity().GetSafeNormal();
@@ -100,7 +101,7 @@ void ARealProjectile::UpdatePenetrationPotential()
 		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ClosestPair.Value.ImpactNormal);
 		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ClosestPair.Value.ImpactNormal;
 		ProjectileMovement->Velocity -= 0.95 * ProjectileVelocityAlongImpactNormal;
-		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e-2 * ClosestPair.Value.ImpactNormal);
+		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e2 * ClosestPair.Value.ImpactNormal);
 	}
 	else
 	{
@@ -112,22 +113,23 @@ void ARealProjectile::UpdatePenetrationPotential()
 			return DistA < DistB;
 		});
 
-		double KineticEnergy = Mass * Velocity.SquaredLength() * 1e-4 * 0.5; // cm -> m
+		const double KineticEnergy = GetMass() * Velocity.SquaredLength() * 0.5 * 1e-4 ; // cm -> m
 		
 		FProjectileArgs ProjArgs
 		{
-			.Speed = Velocity.Length() * 1e-2,
 			.Length = Profile->EffectiveLength,
 			.Radius = 0.5 * Profile->Caliber,
 			.KineticEnergy = KineticEnergy,
+			.Density = Material->Density,
 			.YieldStrength = Material->YieldStrength,
+			.Speed = Velocity.Length() * 1e-2,
 			.Location = GetActorLocation(),
 			.Direction = ProjDir
 		};
-		KineticEnergy = FRealSolver::SolveNew(ProjArgs, OverlapResults);
-	
-		const double NewVelocity = FMath::Sqrt(KineticEnergy / Mass * 2.0) * 1e2;
-		ProjectileMovement->Velocity = ProjDir * NewVelocity;
+		const auto [NewKineticEnergy, NewLength] = FRealSolver::Solve(ProjArgs, OverlapResults);
+		Length = NewLength;
+		const double NewSpeed = Math::CalcSpeedFromKinEnergy(GetMass(), NewKineticEnergy);
+		ProjectileMovement->Velocity = ProjDir * NewSpeed * 1e2;
 	}
 	
 	OverlapResults.Empty();
@@ -145,6 +147,14 @@ void ARealProjectile::DrawPath()
 	DrawDebugSphere(GetWorld(), CurrentPosition, 1.f, 1, FColor::Red, false, 20.f, 0, 1.f);
 	DrawDebugLine(GetWorld(), LastPosition, CurrentPosition, FColor::Green, false, 20.f, 0, 0.5f);
 	LastPosition = CurrentPosition;
+}
+
+double ARealProjectile::GetMass() const
+{
+	if (!Profile || !Material)
+		return 0.0;
+	
+	return Length * Profile->CrossArea * Material->Density;
 }
 
 bool ARealProjectile::IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance)

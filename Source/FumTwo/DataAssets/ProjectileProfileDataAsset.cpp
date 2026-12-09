@@ -2,7 +2,7 @@
 
 void UProjectileProfileDataAsset::CalculateProperties()
 {
-	CrossArea = PI * FMath::Square(Caliber * 0.5);
+	CrossArea = DOUBLE_PI * FMath::Square(Caliber * 0.5);
 }
 
 void UProjectileProfileDataAsset::PostLoad()
