@@ -37,8 +37,7 @@ class FRealSolver
 { 
 public:
     static TPair<double, double> Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
-    
-    
+    static double CalcPenetrationSpeed(double Speed, double ProjDensity, double ProjYieldStrength, double TargetDensity, double TargetResistance);
 
 private:
     static double CalcCubeOverlapVol(const FVector& CubeCenter, const FQuat& CubeRotation, const double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius);

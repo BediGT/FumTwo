@@ -8,7 +8,7 @@
 
 TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
 {
-	if (OverlapResults.IsEmpty() || ProjArgs.KineticEnergy <= 0.0)
+	if (OverlapResults.IsEmpty() || ProjArgs.KineticEnergy <= 0.0 || ProjArgs.Radius <= 0.0 || ProjArgs.Length <= 0.0)
 		return { ProjArgs.KineticEnergy, ProjArgs.Length };
 	
 	double KineticEnergy = ProjArgs.KineticEnergy;
@@ -29,18 +29,24 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 		
 		const double OverlapVolume = FRealSolver::CalcCubeOverlapVol(
 			Transform->GetLocation(), Transform->GetRotation(), Math::InstanceSize * 0.5, ProjArgs.Location, ProjArgs.Direction, ProjArgs.Radius);
+		if (OverlapVolume <= 1e-12)
+			continue;
 		
 		if (ProjArgs.YieldStrength > Target->GetRigidResistance())
 		{
 			const double EffectiveResistance = InstanceHP.GetValue() * OverlapVolume / Math::InstanceVol;
 			const double AbsorbedEnergy = FMath::Min(KineticEnergy, EffectiveResistance);
-			const double NewInstanceHP = InstanceHP.GetValue() - AbsorbedEnergy;
+			const double NewInstanceHP = FMath::Max(0.0, InstanceHP.GetValue() - AbsorbedEnergy);
 
 			Target->UpdateInstanceState(OverlapResult.Item, NewInstanceHP);
 			KineticEnergy -= AbsorbedEnergy;
 		}
 		else
 		{
+			const double MaxPenetration = OverlapVolume / DOUBLE_PI / FMath::Square(ProjArgs.Radius);
+			if (MaxPenetration <= 1e-9)
+				continue;
+
 			FParametersAT Params
 			{
 				.ProjDensity = ProjArgs.Density,
@@ -51,21 +57,26 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 				.TargetResistance = Target->GetDeformableResistance(),
 			};
 
-			const double MaxPenetration = OverlapVolume / DOUBLE_PI / FMath::Square(ProjArgs.Radius);
 			const auto [NewSpeed, NewLength, Penetration] = CalculateAT(Params, MaxPenetration);
-			if (FMath::IsNearlyZero(Penetration))
+			if (Penetration <= 0.0)
 			{
-				KineticEnergy = 0.0; // Length isn't changed because we don't know length after deformation
+				KineticEnergy = 0.0;
 				break;
 			}
-			
-			const double NewKineticEnergy = Math::CalcKinEnergy(NewLength, ProjArgs.Density, ProjArgs.Radius, NewSpeed);
 
-			const double AbsorbedEnergy = InstanceHP.GetValue() * OverlapVolume / Math::InstanceVol * Penetration / MaxPenetration;
-			Target->UpdateInstanceState(OverlapResult.Item, InstanceHP.GetValue() - AbsorbedEnergy);
-			
+			const double AbsorbedEnergy = InstanceHP.GetValue() * (OverlapVolume / Math::InstanceVol) * (Penetration / MaxPenetration);
+			const double NewInstanceHP = FMath::Max(0.0, InstanceHP.GetValue() - AbsorbedEnergy);
+			Target->UpdateInstanceState(OverlapResult.Item, NewInstanceHP);
+
 			Length = NewLength;
-			KineticEnergy = NewKineticEnergy;
+
+			if (Penetration < MaxPenetration * (1.0 - 1e-9))
+			{
+				KineticEnergy = 0.0;
+				break;
+			}
+
+			KineticEnergy = Math::CalcKinEnergy(NewLength, ProjArgs.Density, ProjArgs.Radius, NewSpeed);
 		}
 		
 		if (FMath::IsNearlyZero(KineticEnergy) || FMath::IsNearlyZero(Length))
@@ -73,6 +84,35 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 	}
 	
 	return { KineticEnergy, Length };
+}
+
+double FRealSolver::CalcPenetrationSpeed(const double Speed, const double ProjDensity, const double ProjYieldStrength, const double TargetDensity, const double TargetResistance)
+{
+	if (Speed <= 0.0 || ProjDensity <= 0.0 || TargetDensity < 0.0)
+		return 0.0;
+
+	const double CriticalSpeedSq = 2.0 * FMath::Max(0.0, (TargetResistance - ProjYieldStrength) / ProjDensity);
+	if (FMath::Square(Speed) <= CriticalSpeedSq)
+		return 0.0;
+
+	const double DensityRatio = TargetDensity / ProjDensity;
+	const double OneMinusRatio = 1.0 - DensityRatio;
+
+	double PenetrationSpeed = 0.0;
+	if (FMath::IsNearlyZero(OneMinusRatio))
+	{
+		PenetrationSpeed = 0.5 * (Speed - CriticalSpeedSq / Speed);
+	}
+	else
+	{
+		const double Discriminant = DensityRatio * FMath::Square(Speed) + OneMinusRatio * CriticalSpeedSq;
+		if (Discriminant < 0.0)
+			return 0.0;
+
+		PenetrationSpeed = (Speed - FMath::Sqrt(Discriminant)) / OneMinusRatio;
+	}
+
+	return FMath::Max(0.0, PenetrationSpeed);
 }
 
 double FRealSolver::CalcCubeOverlapVol(const FVector& CubeCenter, const FQuat& CubeRotation, const double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
@@ -163,18 +203,7 @@ TTuple<double, double, double> FRealSolver::CalculateAT(const FParametersAT& Par
 
 	while (Speed > CriticalSpeed && Length > MinLength && Penetration < MaxPenetration)
 	{
-		double PenetrationSpeed = 0.0;
-		if (FMath::IsNearlyZero(OneMinusRatio))
-			PenetrationSpeed = 0.5 * (Speed - CriticalSpeedSq / Speed);
-		else
-		{
-			const double Discriminant = DensityRatio * FMath::Square(Speed) + OneMinusRatio * CriticalSpeedSq;
-			if (Discriminant < 0.0)
-				break;
-
-			PenetrationSpeed = (Speed - FMath::Sqrt(Discriminant)) / OneMinusRatio;
-		}
-
+		const double PenetrationSpeed = CalcPenetrationSpeed(Speed, Params.ProjDensity, Params.ProjYieldStrength, Params.TargetDensity, Params.TargetResistance);
 		if (PenetrationSpeed <= 0.0)
 			break;
 

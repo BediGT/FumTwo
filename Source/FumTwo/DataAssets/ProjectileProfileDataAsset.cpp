@@ -1,8 +1,9 @@
 #include "ProjectileProfileDataAsset.h"
 
-void UProjectileProfileDataAsset::CalculateProperties()
+
+UProjectileProfileDataAsset::UProjectileProfileDataAsset()
 {
-	CrossArea = DOUBLE_PI * FMath::Square(Caliber * 0.5);
+	CalculateProperties();
 }
 
 void UProjectileProfileDataAsset::PostLoad()
@@ -18,3 +19,8 @@ void UProjectileProfileDataAsset::PostEditChangeProperty(FPropertyChangedEvent& 
 	CalculateProperties();
 }
 #endif
+
+void UProjectileProfileDataAsset::CalculateProperties()
+{
+	CrossArea = DOUBLE_PI * FMath::Square(Caliber * 0.5);
+}

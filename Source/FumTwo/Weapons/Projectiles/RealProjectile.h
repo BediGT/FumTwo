@@ -66,5 +66,5 @@ private:
 	void DrawPath();
 	double GetMass() const;
 	
-	static bool IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance);
+	static bool IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance, const double PenetrationSpeed = 0.0);
 };

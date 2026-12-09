@@ -20,19 +20,17 @@ public:
 	double Caliber = 1.0;
 
 	UPROPERTY(EditAnywhere)
-	double ShapeFactor = 1.0;
-
-	UPROPERTY(EditAnywhere)
 	double AerodynamicCoefficient = 1.0;
 
 	double CrossArea = 1.0;
 
-private:
-	void CalculateProperties();
-
-public:
+	UProjectileProfileDataAsset();
+	
 	virtual void PostLoad() override;
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 #endif
+	
+private:
+	void CalculateProperties();
 };

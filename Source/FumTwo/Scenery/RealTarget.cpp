@@ -11,6 +11,7 @@ ARealTarget::ARealTarget()
 	InstancedStaticMesh->SetCollisionProfileName(TEXT("OverlapAll"));
 	InstancedStaticMesh->SetCanEverAffectNavigation(false);
 	InstancedStaticMesh->SetGenerateOverlapEvents(true);
+	InstancedStaticMesh->bMultiBodyOverlap = true;
 	RootComponent = InstancedStaticMesh;
 }
 
@@ -120,8 +121,7 @@ void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
 		InstancesHP[Index] = 0.0;
 		FTransform Transform{};
 		InstancedStaticMesh->GetInstanceTransform(Index, Transform);
-		Transform.SetScale3D(FVector::Zero());
-		InstancedStaticMesh->UpdateInstanceTransform(Index, Transform);
+		Transform.SetScale3D(FVector::Zero());InstancedStaticMesh->UpdateInstanceTransform(Index, Transform, false, true, true);
 	}
 	else
 		InstancesHP[Index] = NewHP;

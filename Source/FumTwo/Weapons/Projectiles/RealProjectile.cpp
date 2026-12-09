@@ -17,6 +17,9 @@ void ARealProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	if (ProjectileMovement)
+		AddTickPrerequisiteComponent(ProjectileMovement);
+	
 	if (Profile)
 		Length = Profile->EffectiveLength;
 	
@@ -62,6 +65,9 @@ void ARealProjectile::UpdateProjectile(float DeltaTime)
 	const double SpeedSquared = GetProjVelocity().SquaredLength() * FMath::Square(0.01); // cm^2 -> m^2
 	const double DragForce = 0.5f * Profile->AerodynamicCoefficient * Math::AirDensity * Profile->CrossArea * SpeedSquared;
 	const double Mass = Length * Profile->CrossArea * Material->Density;
+	if (Mass <= 0.0)
+		return;
+	
 	const double DragDeceleration = DragForce / Mass * 100.0; // -> cm^2
 	
 	const FVector DragVector = -GetProjVelocity().GetSafeNormal();
@@ -96,12 +102,34 @@ void ARealProjectile::UpdatePenetrationPotential()
 		ClosestPair = Pair;
 	}
 	
-	if (IsRicochetPossible(ClosestPair.Value.ImpactNormal, ProjDir, Material->Density, Velocity.SquaredLength() * 1e-4, ClosestPair.Key->GetRigidResistance()))
+	if (!ClosestPair.Key.IsValid())
+		return;
+
+	const double SpeedSqM2 = Velocity.SquaredLength() * 1e-4;
+	const bool bIsRigid = Material->YieldStrength > ClosestPair.Key->GetRigidResistance();
+
+	double RicochetResistance = ClosestPair.Key->GetRigidResistance();
+	double PenetrationSpeed = 0.0;
+
+	if (!bIsRigid)
 	{
-		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ClosestPair.Value.ImpactNormal);
-		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ClosestPair.Value.ImpactNormal;
-		ProjectileMovement->Velocity -= 0.95 * ProjectileVelocityAlongImpactNormal;
-		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e2 * ClosestPair.Value.ImpactNormal);
+		RicochetResistance = ClosestPair.Key->GetDeformableResistance();
+		PenetrationSpeed = FRealSolver::CalcPenetrationSpeed(
+			FMath::Sqrt(SpeedSqM2),
+			Material->Density,
+			Material->YieldStrength,
+			ClosestPair.Key->GetDensity(),
+			RicochetResistance
+		);
+	}
+
+	if (IsRicochetPossible(ClosestPair.Value.ImpactNormal, ProjDir, Material->Density, SpeedSqM2, RicochetResistance, PenetrationSpeed))
+	{
+		const FVector ImpactNormal = ClosestPair.Value.ImpactNormal.GetSafeNormal();
+		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ImpactNormal);
+		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ImpactNormal;
+		ProjectileMovement->Velocity -= 1.95 * ProjectileVelocityAlongImpactNormal;
+		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e2 * ImpactNormal);
 	}
 	else
 	{
@@ -117,7 +145,7 @@ void ARealProjectile::UpdatePenetrationPotential()
 		
 		FProjectileArgs ProjArgs
 		{
-			.Length = Profile->EffectiveLength,
+			.Length = Length,
 			.Radius = 0.5 * Profile->Caliber,
 			.KineticEnergy = KineticEnergy,
 			.Density = Material->Density,
@@ -157,18 +185,30 @@ double ARealProjectile::GetMass() const
 	return Length * Profile->CrossArea * Material->Density;
 }
 
-bool ARealProjectile::IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance)
+bool ARealProjectile::IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance, const double PenetrationSpeed)
 {
-	ImpactNormal.Normalize();
-	ProjDir.Normalize();
-	
-	const double Dot = FVector::DotProduct(ProjDir, ImpactNormal);
-	if (FMath::IsNearlyZero(Dot))
+	if (!ImpactNormal.Normalize() || !ProjDir.Normalize() || Resistance <= 0.0)
 		return false;
-	
-	const double TanSquared = (1.0 - Dot * Dot) / (Dot * Dot); // 1.0 == A.LengthSquared * B.LengthSquared
-	const double RicochetFactor = ProjDensity * ProjSpeedSquared / Resistance;
-	
+
+	const double Dot = FVector::DotProduct(ProjDir, ImpactNormal);
+	if (Dot > 0.0)
+		return false;
+
+	if (FMath::IsNearlyZero(Dot))
+		return true;
+
+	const double TanSquared = (1.0 - Dot * Dot) / (Dot * Dot);
+	double RicochetFactor = ProjDensity * ProjSpeedSquared / Resistance;
+
+	if (PenetrationSpeed > 0.0)
+	{
+		const double Speed = FMath::Sqrt(ProjSpeedSquared);
+		if (Speed <= PenetrationSpeed)
+			return false;
+
+		RicochetFactor *= (Speed + PenetrationSpeed) / (Speed - PenetrationSpeed);
+	}
+
 	return TanSquared > RicochetFactor;
 }
 
@@ -194,7 +234,7 @@ void ARealProjectile::SetVelocity(const FVector& NewVelocity) const
 
 double ARealProjectile::GetLength() const
 {
-	return Profile->EffectiveLength;
+	return Length;
 }
 
 FVector ARealProjectile::GetLocation() const
