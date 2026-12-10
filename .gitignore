@@ -12,3 +12,15 @@ Content/AnimStarterPack/
 Content/Assets/StarterContent/
 Resources
 RiderLink
+/Thesis/**/*.aux
+/Thesis/*.bbl
+/Thesis/*.blg
+/Thesis/*.fdb_latexmk
+/Thesis/*.fls
+/Thesis/*.log
+/Thesis/*.out
+/Thesis/*.toc
+/Thesis/*.synctex.gz
+/Thesis/*.lof
+/Thesis/*.lot
+/Thesis/main.pdf

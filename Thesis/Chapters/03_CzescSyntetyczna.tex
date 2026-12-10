@@ -1,0 +1,157 @@
+\newpage
+\section{Część syntetyczna}
+\renewcommand{\lstlistingname}{Fragment kodu}
+\captionsetup[lstlisting]{justification=centering}
+
+\subsection{Model balistyki zewnętrznej}
+
+W tej części modelu uwzględniono grawitację ziemską o wartości $9.8~\mathrm{m/s^2}$ oraz decelerację pocisku w wyniku oporu powietrza opisanego równaniem:
+\begin{equation}
+    F_d = \frac{1}{2} C_d \rho A V^2
+    \label{eq:drag_force}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $F_d$ -- siła oporu aerodynamicznego $[\mathrm{N}]$,
+    \item $C_d$ -- współczynnik oporu aerodynamicznego pocisku,
+    \item $\rho$ -- gęstość powietrza $[\mathrm{kg/m^3}]$,
+    \item $A$ -- pole przekroju poprzecznego pocisku $[\mathrm{m^2}]$,
+    \item $V$ -- prędkość pocisku $[\mathrm{m/s}]$.
+\end{itemize}
+
+Na podstawie wyliczonej siły obliczane jest ujemne przyśpieszenie pocisku ($a$) za pomocą przekształconej drugiej zasady dynamiki Newtona:
+\begin{equation}
+    a = \frac{F}{m}
+    \label{eq:newton_acc}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $F$ -- siła $[\mathrm{N}]$,
+    \item $m$ -- masa $[\mathrm{kg}]$.
+\end{itemize}
+
+\subsection{Model balistyki końcowej}
+
+Jeżeli dynamiczna granica plastyczności materiału pocisku $Y_p$ jest większa od oporu celu $R_t$, pocisk zachowa się jak ciało sztywne, w przeciwnym razie pocisk zaczyna się odkształcać \cite{rosenberg2012}. W zależności od tego, czy pocisk pozostanie sztywny czy też nie, należy zastosować inne równania.
+
+\subsubsection{Pocisk jako ciało sztywne}
+
+Na początku należy określić parametry, które są podstawami modelu. Pierwszym jest opór materiału celu ($R_t$); jest on ciśnieniem, jakie wywiera cel przy zderzeniu. Opisuje się go równaniem:
+\begin{equation}
+    R_t = Y_t \left( 1.1 \ln\left(\frac{E_t}{Y_t}\right) - \Phi \right)
+    \label{eq:rt_rigid}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $Y_t$ -- dynamiczna granica plastyczności materiału celu $[\mathrm{Pa}]$,
+    \item $E_t$ -- moduł Younga materiału celu $[\mathrm{Pa}]$,
+    \item $\Phi$ -- współczynnik kształtu nosa pocisku.
+\end{itemize}
+
+Drugim parametrem jest efektywna długość pocisku ($L_{\mathrm{eff}}$), odpowiada ona długości zastępczego walca o objętości oraz promieniu pocisku. Wyrażenie geometrii w ten sposób upraszcza uwzględnienie bezwładności pocisku w równaniach:
+\begin{equation}
+    L_{\mathrm{eff}} = \frac{m}{\pi r^2 \rho_p}
+    \label{eq:leff}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $m$ -- masa pocisku $[\mathrm{kg}]$,
+    \item $r$ -- promień pocisku $[\mathrm{m}]$,
+    \item $\rho_p$ -- gęstość pocisku $[\mathrm{kg/m^3}]$.
+\end{itemize}
+
+Podczas kontaktu pocisku z celem w pierwszej kolejności należy obliczyć warunek rykoszetu. Jest on opisany nierównością:
+\begin{equation}
+    \tan^2 \beta > \frac{\rho_p V^2}{R_t}
+    \label{eq:ricochet_rigid}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $\beta$ -- kąt pomiędzy kierunkiem lotu pocisku a normalną do powierzchni celu $[\mathrm{rad}]$,
+    \item $V$ -- prędkość pocisku w momencie zderzenia $[\mathrm{m/s}]$.
+\end{itemize}
+
+Jeżeli nierówność jest spełniona, dojdzie do rykoszetu, w przeciwnym razie pocisk spenetruje cel, a głębokość penetracji można opisać wzorem:
+\begin{equation}
+    P = \frac{\rho_p L_{\mathrm{eff}} V^2}{2 R_t}
+    \label{eq:penetration_rigid}
+\end{equation}
+
+Podstawiając za długość penetracji ($P$) grubość celu ($H$), można wyprowadzić minimalną prędkość pocisku ($V_{bl}$) potrzebną, aby przebić cel, wyrażoną wzorem:
+\begin{equation}
+    V_{bl} = \sqrt{\frac{2 H R_t}{\rho_p L_{\mathrm{eff}}}}
+    \label{eq:vbl}
+\end{equation}
+
+Jeżeli prędkość pocisku jest mniejsza niż $V_{bl}$, pocisk spenetruje cel, ale go nie przebije. Jeżeli jest wyższa, pocisk przebije cel i opuści go z mniejszą prędkością niż w momencie kontaktu. Prędkość po przejściu przez cel ($V_r$) można wyprowadzić z bilansu energii kinetycznej:
+\begin{equation}
+    \frac{m V^2}{2} = \frac{m V_r^2}{2} + W_p
+    \label{eq:energy_balance}
+\end{equation}
+gdzie $W_p$ to praca, którą wykonał pocisk, aby przebić cel; można ją opisać przy użyciu $V_{bl}$ jako:
+\begin{equation}
+    W_p = \frac{m V_{bl}^2}{2}
+    \label{eq:work_wp}
+\end{equation}
+
+Podstawiając nową postać $W_p$ do bilansu energii, można wyprowadzić zależność $V_r$ od $V_{bl}$ i $V$:
+\begin{equation}
+    V_r = \sqrt{V^2 - V_{bl}^2}
+    \label{eq:vr_rigid}
+\end{equation}
+
+Bilans jest prawdziwy tylko dla pocisków o ostrych nosach; dla bardziej tępych kształtów nosa należałoby uwzględnić w bilansie fragment celu, który jest z niego wyrywany.
+
+\subsubsection{Pocisk ulega deformacji}
+
+Podobnie jak poprzednio należy obliczyć $R_t$, jednak wykorzystując zmieniony wzór:
+\begin{equation}
+    R_t = Y_t \left( \frac{2}{3} \ln\left(\frac{E}{Y_t}\right) + 1.21 \right)
+    \label{eq:rt_deform}
+\end{equation}
+
+Podczas zderzenia ciśnienie wywierane przez pocisk jest równe ciśnieniu wywieranemu przez cel -- można opisać to zmodyfikowanym równaniem Bernoulliego:
+\begin{equation}
+    \frac{\rho_p (V - U)^2}{2} + Y_p = \frac{\rho_t U^2}{2} + R_t
+    \label{eq:bernoulli}
+\end{equation}
+
+Podczas zderzenia pocisku z celem w wyniku deformacji przód pocisku ma inną prędkość niż tył. Prędkość tę określa się mianem prędkości wnikania ($U$), a jej wyprowadzenie z powyższego wzoru to:
+\begin{equation}
+    U = \frac{V - \sqrt{\mu^2 V^2 + (1 - \mu^2) V_c^2}}{1 - \mu^2}
+    \label{eq:penetration_vel}
+\end{equation}
+gdzie $\mu = \sqrt{\frac{\rho_t}{\rho_p}}$ to pierwiastek stosunku gęstości celu ($\rho_t$) i pocisku ($\rho_p$).
+
+Penetracja jest możliwa tylko wtedy, gdy $U > 0$, dlatego z równania \eqref{eq:bernoulli} można wyprowadzić minimalną prędkość ($V_c$) potrzebną do spenetrowania celu:
+\begin{equation}
+    V_c = \sqrt{\frac{2(R_t - Y_p)}{\rho_p}}
+    \label{eq:vc}
+\end{equation}
+
+Mając $U$, można obliczyć warunek rykoszetu, który ma podobną postać co poprzednio, ale teraz uwzględnia on również prędkość wnikania:
+\begin{equation}
+    \tan^2 \beta > \frac{\rho_p V^2}{R_t} \left( \frac{V + U}{V - U} \right)
+    \label{eq:ricochet_deform}
+\end{equation}
+
+Penetracja w tej wersji modelu zależy od prędkości wnikania; można zapisać ją jako:
+\begin{equation}
+    P = \int U(t)\, dt
+    \label{eq:penetration_deform}
+\end{equation}
+
+W celu wyznaczenia penetracji należy scałkować prędkość wnikania po czasie; aby to zrobić, należy uzależnić $U$ od czasu ($t$). Jest to zrobione pośrednio w równaniu \eqref{eq:penetration_vel} -- uzależniono w nim $U$ od prędkości pocisku $V$. Pocisk podczas wnikania jest cały czas hamowany, przez co zmienia się jego prędkość; można wyliczyć ujemne przyśpieszenie pocisku ze wzoru:
+\begin{equation}
+    a = \frac{dV}{dt} = -\frac{Y_p}{\rho_p L}
+    \label{eq:deceleration_deform}
+\end{equation}
+gdzie $L$ to chwilowa długość pocisku $[\mathrm{m}]$.
+
+Podczas erozji pocisku jego długość ulega zmianie; można opisać ją jako:
+\begin{equation}
+    \frac{dL}{dt} = -(V - U)
+    \label{eq:erosion_rate}
+\end{equation}
+
+Dzięki równaniom \eqref{eq:penetration_vel}, \eqref{eq:deceleration_deform} oraz \eqref{eq:erosion_rate} można numerycznie obliczyć penetrację \eqref{eq:penetration_deform}, a pośrednio, odpowiednio ustalając warunki brzegowe ($V > V_c$, $P < H$), po zakończeniu obliczeń otrzymujemy prędkość wyjścia $V_r$.

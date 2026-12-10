@@ -1,0 +1,95 @@
+% By zmienic jezyk na angielski/polski, dodaj opcje do klasy english lub polish
+\documentclass[polish,12pt]{aghthesis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\numberwithin{equation}{section}
+\usepackage{url}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{doi}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks,
+    citecolor=black,
+    filecolor=black,
+    linkcolor=black,
+    urlcolor=black
+}
+
+% Definiowanie customowych listingów kodów
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+   backgroundcolor=\color{backcolour},   
+   commentstyle=\color{codegreen},
+   keywordstyle=\color{magenta},
+   numberstyle=\tiny\color{codegray},
+   stringstyle=\color{codepurple},
+   basicstyle=\ttfamily\footnotesize,
+   breakatwhitespace=false,         
+   breaklines=true,                 
+   captionpos=b,                    
+   keepspaces=true,                 
+   numbers=left,                    
+   numbersep=5pt,                  
+   showspaces=false,                
+   showstringspaces=false,
+   showtabs=false,                  
+   tabsize=2
+}
+
+% Definicja customowego listingu języka JavaScript
+\lstdefinelanguage{JavaScript}{
+    keywords={break, case, catch, class, const, continue, debugger, default, delete, do, else, export, finally, for, function, if, import, in, instanceof, new, return, super, switch, this, throw, try, typeof, var, void, while, with, yield, async, await, let},
+    keywordstyle=\color{magenta}\bfseries,
+    ndkeywords={Promise, console, JSON, Error, Boolean, Number, String, Object, Function, Array, Date, RegExp, Map, Set, Infinity, NaN, undefined, null, eval, parseInt, parseFloat, escape, unescape},
+    ndkeywordstyle=\color{teal}\bfseries,
+    identifierstyle=\color{black},
+    sensitive=false,
+    comment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    commentstyle=\color{codegreen}\ttfamily,
+    stringstyle=\color{codepurple}\ttfamily,
+    morestring=[b]',
+    morestring=[b]",
+    basicstyle=\ttfamily\footnotesize,
+}
+
+\lstset{style=mystyle}
+
+\author{Jakub Maksymilian Bednarczyk}
+
+\titlePL{Projekt i implementacja systemu symulacji balistycznej pocisku oraz dynamicznej destrukcji obiektów w silniku Unreal Engine 5}
+\titleEN{Design and implementation of a ballistic simulation and dynamic object destruction system in Unreal Engine 5}
+
+\fieldofstudy{Informatyka Techniczna}
+
+\supervisor{dr inż. Tomasz Dębiński}
+
+\date{2027}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+
+% Definicja wszystkich rozdziałów
+\input{Chapters/01_Wstep}
+\input{Chapters/02_CzescAnalityczna}
+\input{Chapters/03_CzescSyntetyczna}
+\input{Chapters/04_WykorzystanieNarzedziGenAI}
+\input{bibliography}
+
+\end{document}
