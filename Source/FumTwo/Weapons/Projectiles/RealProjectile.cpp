@@ -11,6 +11,9 @@
 ARealProjectile::ARealProjectile()
 {
 	CsvData = TEXT("Speed;Vel.X;Vel.Y;Vel.Z\n");
+	
+	if (ProjectileMovement)
+		ProjectileMovement->ProjectileGravityScale = 1.f;
 }
 
 void ARealProjectile::BeginPlay()
@@ -129,9 +132,15 @@ void ARealProjectile::UpdatePenetrationPotential()
 	if (IsRicochetPossible(ClosestPair.Value.ImpactNormal, ProjDir, Material->Density, SpeedSqM2, RicochetResistance, PenetrationSpeed))
 	{
 		const FVector ImpactNormal = ClosestPair.Value.ImpactNormal.GetSafeNormal();
-		const double ProjectileSpeedAlongImpactNormal = FVector::DotProduct(Velocity, ImpactNormal);
-		const FVector ProjectileVelocityAlongImpactNormal = ProjectileSpeedAlongImpactNormal * ImpactNormal;
-		ProjectileMovement->Velocity -= 1.95 * ProjectileVelocityAlongImpactNormal;
+		const double SpeedAlongNormal = FVector::DotProduct(Velocity, ImpactNormal);
+		
+		const FVector TangentVelocity = Velocity - SpeedAlongNormal * ImpactNormal;
+		
+		const double MaxReboundSpeed = Material->YieldStrength / FMath::Sqrt(Material->Density * Material->YoungModulus) * 1e2;
+		const double ReboundSpeed = FMath::Min(FMath::Abs(SpeedAlongNormal), MaxReboundSpeed);
+
+		ProjectileMovement->Velocity = TangentVelocity + ReboundSpeed * ImpactNormal;
+
 		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e2 * ImpactNormal);
 	}
 	else

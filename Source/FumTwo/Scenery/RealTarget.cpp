@@ -21,7 +21,8 @@ void ARealTarget::BeginPlay()
 	
 	if (Material)
 	{
-		RigidResistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - 1.0); // 1.0 is for sharp nosed projectiles
+		constexpr double ProjectileShapeFactor = 1.15; // Assume that every projectile has this nose shape (ogive)
+		RigidResistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - ProjectileShapeFactor);
 		DeformableResistance = Material->YieldStrength * (2.0/3.0 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) + 1.21);
 		InstancesHP.Init(RigidResistance * Math::InstanceVol, Dimensions.X * Dimensions.Y * Dimensions.Z);
 	}
