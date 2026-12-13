@@ -2,6 +2,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "../DataAssets/RealMaterialDataAsset.h"
 #include "../Math/Utils.h"
+#include "../Math/RealSolver.h"
 
 ARealTarget::ARealTarget()
 {
@@ -22,9 +23,13 @@ void ARealTarget::BeginPlay()
 	if (Material)
 	{
 		constexpr double ProjectileShapeFactor = 1.15; // Assume that every projectile has this nose shape (ogive)
-		RigidResistance = Material->YieldStrength * (1.1 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) - ProjectileShapeFactor);
-		DeformableResistance = Material->YieldStrength * (2.0/3.0 * FMath::Loge(Material->YoungModulus / Material->YieldStrength) + 1.21);
-		InstancesHP.Init(RigidResistance * Math::InstanceVol, Dimensions.X * Dimensions.Y * Dimensions.Z);
+		RigidResistance = FRealSolver::CalcRigidResistance(Material->YieldStrength, Material->YoungModulus, ProjectileShapeFactor);
+		DeformableResistance = FRealSolver::CalcDeformableResistance(Material->YieldStrength, Material->YoungModulus);
+		
+		InitialInstanceHP = RigidResistance * Math::InstanceVol; // energy needed to remove the whole cell
+		InstanceDestroyThreshold = 0.01 * InitialInstanceHP; // 1% of normal HP
+		
+		InstancesHP.Init(InitialInstanceHP, Dimensions.X * Dimensions.Y * Dimensions.Z);
 	}
 }
 
@@ -100,6 +105,11 @@ TOptional<double> ARealTarget::GetInstanceHP(const int32 Index)
 	return InstancesHP[Index];
 }
 
+double ARealTarget::GetInitialInstanceHP() const
+{
+	return InitialInstanceHP;
+}
+
 TOptional<FTransform> ARealTarget::GetInstanceTransform(const int32 Index)
 {
 	if (!InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index))
@@ -114,10 +124,10 @@ TOptional<FTransform> ARealTarget::GetInstanceTransform(const int32 Index)
 
 void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
 {
-	if (!InstancesHP.IsValidIndex(Index) || !InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index) || NewHP < 0.0)
+	if (!InstancesHP.IsValidIndex(Index) || !InstancedStaticMesh || !InstancedStaticMesh->IsValidInstance(Index))
 		return;
 	
-	if (FMath::IsNearlyZero(NewHP))
+	if (NewHP <= InstanceDestroyThreshold)
 	{
 		InstancesHP[Index] = 0.0;
 		FTransform Transform{};

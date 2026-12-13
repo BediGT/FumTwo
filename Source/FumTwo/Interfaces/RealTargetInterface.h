@@ -23,6 +23,7 @@ public:
 	virtual const double GetDeformableResistance() = 0;
 	virtual const double GetDensity() = 0;
 	virtual TOptional<double> GetInstanceHP(const int32 Index) = 0;
+	virtual double GetInitialInstanceHP() const = 0;
 	virtual TOptional<FTransform> GetInstanceTransform(const int32 Index) = 0;
 	virtual void UpdateInstanceState(const int32 Index, const double NewHP) = 0;
 };

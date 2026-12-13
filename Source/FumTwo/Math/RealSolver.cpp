@@ -19,6 +19,8 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 		if (!Target.IsValid())
 			continue;
 		
+		const double CurrentSpeed = Math::CalcSpeedFromKinEnergy(Length, ProjArgs.Density, ProjArgs.Radius, KineticEnergy);
+		
 		auto Transform = Target->GetInstanceTransform(OverlapResult.Item);
 		if (!Transform)
 			continue;
@@ -32,9 +34,9 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 		if (OverlapVolume <= 1e-12)
 			continue;
 		
-		if (ProjArgs.YieldStrength > Target->GetRigidResistance())
+		if (IsRigid(ProjArgs.YieldStrength, CurrentSpeed, Target.Get()))
 		{
-			const double EffectiveResistance = InstanceHP.GetValue() * OverlapVolume / Math::InstanceVol;
+			const double EffectiveResistance = FMath::Min(InstanceHP.GetValue(), Target->GetInitialInstanceHP() * OverlapVolume / Math::InstanceVol);
 			const double AbsorbedEnergy = FMath::Min(KineticEnergy, EffectiveResistance);
 			const double NewInstanceHP = FMath::Max(0.0, InstanceHP.GetValue() - AbsorbedEnergy);
 
@@ -52,7 +54,7 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 				.ProjDensity = ProjArgs.Density,
 				.ProjYieldStrength = ProjArgs.YieldStrength,
 				.ProjLength = Length,
-				.ProjSpeed = Math::CalcSpeedFromKinEnergy(Length, ProjArgs.Density, ProjArgs.Radius, KineticEnergy),
+				.ProjSpeed = CurrentSpeed,
 				.TargetDensity = Target->GetDensity(),
 				.TargetResistance = Target->GetDeformableResistance(),
 			};
@@ -64,7 +66,7 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 				break;
 			}
 
-			const double AbsorbedEnergy = InstanceHP.GetValue() * (OverlapVolume / Math::InstanceVol) * (Penetration / MaxPenetration);
+			const double AbsorbedEnergy = FMath::Min(InstanceHP.GetValue(), Target->GetInitialInstanceHP() * (OverlapVolume / Math::InstanceVol) * (Penetration / MaxPenetration));
 			const double NewInstanceHP = FMath::Max(0.0, InstanceHP.GetValue() - AbsorbedEnergy);
 			Target->UpdateInstanceState(OverlapResult.Item, NewInstanceHP);
 
@@ -98,7 +100,7 @@ double FRealSolver::CalcPenetrationSpeed(const double Speed, const double ProjDe
 	const double DensityRatio = TargetDensity / ProjDensity;
 	const double OneMinusRatio = 1.0 - DensityRatio;
 
-	double PenetrationSpeed = 0.0;
+	double PenetrationSpeed{};
 	if (FMath::IsNearlyZero(OneMinusRatio))
 	{
 		PenetrationSpeed = 0.5 * (Speed - CriticalSpeedSq / Speed);
@@ -113,6 +115,98 @@ double FRealSolver::CalcPenetrationSpeed(const double Speed, const double ProjDe
 	}
 
 	return FMath::Max(0.0, PenetrationSpeed);
+}
+
+bool FRealSolver::IsRigid(const double ProjYieldStrength, const double ProjSpeed, IRealTargetInterface* Target)
+{
+	if (!Target || !Target->GetMaterial())
+		return false;
+
+	return IsRigid(ProjYieldStrength, ProjSpeed, Target->GetMaterial()->YieldStrength, Target->GetRigidResistance(), Target->GetDeformableResistance(), Target->GetDensity());
+}
+
+bool FRealSolver::IsRigid(const double ProjYieldStrength, const double ProjSpeed, const double TargetYieldStrength, const double TargetRigidResistance, const double TargetDeformableResistance, const double TargetDensity)
+{
+	// AT model (Rosenberg & Dekel 2012, eqs. 5.10-5.15) is applied only for Yp < Rt;
+	// for Yp >= Rt the rigid-rod model from Chapter 3 is used (see p. 170-171)
+	if (ProjYieldStrength >= TargetDeformableResistance)
+		return true;
+
+	const double DeformSpeedSq = CalcDeformationSpeedSq(ProjYieldStrength, TargetYieldStrength, TargetRigidResistance, TargetDensity);
+
+	// Yp <= Delta: projectile deforms at any speed
+	return DeformSpeedSq > 0.0 && FMath::Square(ProjSpeed) < DeformSpeedSq;
+}
+
+double FRealSolver::CalcRigidResistance(const double TargetYieldStrength, const double TargetYoungModulus, const double NoseShapeFactor)
+{
+	if (TargetYieldStrength <= 0.0 || TargetYoungModulus <= 0.0)
+		return 0.0;
+
+	return TargetYieldStrength * (1.1 * FMath::Loge(TargetYoungModulus / TargetYieldStrength) - NoseShapeFactor);
+}
+
+double FRealSolver::CalcDeformableResistance(const double TargetYieldStrength, const double TargetYoungModulus)
+{
+	if (TargetYieldStrength <= 0.0 || TargetYoungModulus <= 0.0)
+		return 0.0;
+
+	return TargetYieldStrength * (2.0 / 3.0 * FMath::Loge(TargetYoungModulus / TargetYieldStrength) + 1.21);
+}
+
+double FRealSolver::CalcDeformationSpeedSq(const double ProjYieldStrength, const double TargetYieldStrength, const double TargetRigidResistance, const double TargetDensity)
+{
+	// Rosenberg & Dekel (2012), eqs. 3.35-3.37b: rigid/deforming threshold velocity for ogive-nosed projectiles
+	// Vd = sqrt((Yp - Delta) / (b * rho_t)), Delta = (Rt - 4 * Yt) / 2, b = 0.15
+	constexpr double NoseFactorB = 0.15; // ogive nose, consistent with ProjectileShapeFactor = 1.15
+	if (TargetDensity <= 0.0)
+		return 0.0;
+
+	const double Delta = (TargetRigidResistance - 4.0 * TargetYieldStrength) * 0.5;
+	return (ProjYieldStrength - Delta) / (NoseFactorB * TargetDensity);
+}
+
+bool FRealSolver::IsRicochetPossible(FVector ImpactNormal, FVector ProjDir, const double ProjDensity, const double ProjSpeedSquared, const double Resistance, const double PenetrationSpeed)
+{
+	if (!ImpactNormal.Normalize() || !ProjDir.Normalize() || Resistance <= 0.0)
+		return false;
+
+	const double Dot = FVector::DotProduct(ProjDir, ImpactNormal);
+	if (Dot > 0.0)
+		return false;
+
+	if (FMath::IsNearlyZero(Dot))
+		return true;
+
+	const double TanSquared = (1.0 - Dot * Dot) / (Dot * Dot);
+	double RicochetFactor = ProjDensity * ProjSpeedSquared / Resistance;
+
+	if (PenetrationSpeed > 0.0)
+	{
+		const double Speed = FMath::Sqrt(ProjSpeedSquared);
+		if (Speed <= PenetrationSpeed)
+			return false;
+
+		RicochetFactor *= (Speed + PenetrationSpeed) / (Speed - PenetrationSpeed);
+	}
+
+	return TanSquared > RicochetFactor;
+}
+
+FVector FRealSolver::CalcRicochetVelocity(const FVector& Velocity, const FVector& ImpactNormal, const double ProjYieldStrength, const double ProjDensity, const double ProjYoungModulus)
+{
+	const FVector Normal = ImpactNormal.GetSafeNormal();
+	if (Normal.IsNearlyZero() || ProjDensity <= 0.0 || ProjYoungModulus <= 0.0)
+		return Velocity;
+
+	const double SpeedAlongNormal = FVector::DotProduct(Velocity, Normal);
+	const FVector TangentVelocity = Velocity - SpeedAlongNormal * Normal;
+
+	// Goldsmith (1999), eq. 10.3: normal rebound speed limited by elastic energy stored in the projectile [m/s -> cm/s]
+	const double MaxReboundSpeed = ProjYieldStrength / FMath::Sqrt(ProjDensity * ProjYoungModulus) * 1e2;
+	const double ReboundSpeed = FMath::Min(FMath::Abs(SpeedAlongNormal), MaxReboundSpeed);
+
+	return TangentVelocity + ReboundSpeed * Normal;
 }
 
 double FRealSolver::CalcCubeOverlapVol(const FVector& CubeCenter, const FQuat& CubeRotation, const double CubeHalfSize, const FVector& ProjLocation, const FVector& ProjDir, const double ProjRadius)
@@ -192,9 +286,6 @@ TTuple<double, double, double> FRealSolver::CalculateAT(const FParametersAT& Par
 
 	if (TimeStep <= 0.0 || MaxPenetration <= 0.0 || Params.ProjDensity <= 0.0 || Length <= 0.0)
 		return { Speed, Length, Penetration };
-
-	const double DensityRatio = Params.TargetDensity / Params.ProjDensity;
-	const double OneMinusRatio = 1.0 - DensityRatio;
 
 	const double CriticalSpeedSq = 2.0 * FMath::Max(0.0, (Params.TargetResistance - Params.ProjYieldStrength) / Params.ProjDensity);
 	const double CriticalSpeed = FMath::Sqrt(CriticalSpeedSq);

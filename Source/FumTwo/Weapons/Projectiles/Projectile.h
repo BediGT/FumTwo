@@ -8,7 +8,7 @@
 #include "Projectile.generated.h"
 
 class UProjectileMovementComponent;
-class UStaticMeshComponent;
+class USphereComponent;
 
 UCLASS()
 class FUMTWO_API AProjectile : public AActor
@@ -22,8 +22,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Components")
 	UProjectileMovementComponent* ProjectileMovement = nullptr;
 
-	UPROPERTY(EditAnywhere, Category = "Components")
-	UStaticMeshComponent* StaticMeshComponent = nullptr;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	USphereComponent* CollisionSphere = nullptr;
+
+	// Sets collision sphere radius (projectile radius); orientation-independent, so the swept cross-section always equals the caliber
+	void SetCollisionRadius(const double RadiusCm);
+
+	virtual void BeginPlay() override;
 
 public:	
 	AProjectile();

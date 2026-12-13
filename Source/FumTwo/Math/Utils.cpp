@@ -24,3 +24,24 @@ double Math::CalcKinEnergy(const double Length, const double Density, const doub
 
 	return DOUBLE_PI * Density * FMath::Square(Radius) * Length * FMath::Square(Speed) * 0.5;
 }
+
+double Math::CalcKinEnergyFromVelocityCm(const double Mass, const FVector& VelocityCm)
+{
+	if (Mass <= 0.0)
+		return 0.0;
+
+	constexpr double CmToM = 1e-2;
+	return 0.5 * Mass * VelocityCm.SquaredLength() * FMath::Square(CmToM);
+}
+
+FVector Math::CalcDragAccelerationCm(const FVector& VelocityCm, const double DragCoefficient, const double CrossArea, const double Mass)
+{
+	if (Mass <= 0.0 || VelocityCm.IsNearlyZero())
+		return FVector::ZeroVector;
+
+	constexpr double CmToM = 1e-2;
+	constexpr double MToCm = 1e2;
+	const double SpeedSquared = VelocityCm.SquaredLength() * FMath::Square(CmToM); // m^2/s^2
+	const double DragForce = 0.5 * DragCoefficient * AirDensity * CrossArea * SpeedSquared; // N
+	return -VelocityCm.GetSafeNormal() * (DragForce / Mass * MToCm); // cm/s^2
+}

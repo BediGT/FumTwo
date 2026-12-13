@@ -3,23 +3,26 @@
 
 #include "Projectile.h"
 #include "GameFramework/ProjectileMovementComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/SphereComponent.h"
 #include "../../Interfaces/Damageable.h"
 
 AProjectile::AProjectile()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Static Mesh Component"));
-	StaticMeshComponent->BodyInstance.SetCollisionProfileName(TEXT("Projectile"));
-	StaticMeshComponent->SetGenerateOverlapEvents(true);
-	StaticMeshComponent->SetNotifyRigidBodyCollision(true);
-	StaticMeshComponent->OnComponentBeginOverlap.AddDynamic(this, &AProjectile::OnOverlapBegin);
-	StaticMeshComponent->OnComponentHit.AddDynamic(this, &AProjectile::OnHit);
-	RootComponent = StaticMeshComponent;
+	constexpr double DefaultRadiusCm = 2.5;
+
+	CollisionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("Collision Sphere"));
+	CollisionSphere->InitSphereRadius(DefaultRadiusCm);
+	CollisionSphere->BodyInstance.SetCollisionProfileName(TEXT("Projectile"));
+	CollisionSphere->SetGenerateOverlapEvents(true);
+	CollisionSphere->SetNotifyRigidBodyCollision(true);
+	CollisionSphere->OnComponentBeginOverlap.AddDynamic(this, &AProjectile::OnOverlapBegin);
+	CollisionSphere->OnComponentHit.AddDynamic(this, &AProjectile::OnHit);
+	RootComponent = CollisionSphere;
 
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Projectile Movement"));
-	ProjectileMovement->UpdatedComponent = StaticMeshComponent;
+	ProjectileMovement->UpdatedComponent = CollisionSphere;
 	ProjectileMovement->InitialSpeed = 10000.f;
 	ProjectileMovement->ProjectileGravityScale = 0.f;
 	ProjectileMovement->MaxSpeed = 0.f;
@@ -27,6 +30,22 @@ AProjectile::AProjectile()
 	ProjectileMovement->bSweepCollision = true;
 	
 	InitialLifeSpan = 10.f;
+}
+
+void AProjectile::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (ProjectileMovement)
+		AddTickPrerequisiteComponent(ProjectileMovement);
+}
+
+void AProjectile::SetCollisionRadius(const double RadiusCm)
+{
+	if (!CollisionSphere || RadiusCm <= 0.0)
+		return;
+
+	CollisionSphere->SetSphereRadius(RadiusCm, true);
 }
 
 void AProjectile::SetDamageDA(const UDamageDA* NewDamageDA)

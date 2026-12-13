@@ -31,6 +31,8 @@ class FUMTWO_API ARealTarget : public AActor, public IRealTargetInterface
 	double RigidResistance{};
 	double DeformableResistance{};
 	TArray<double> InstancesHP{};
+	double InitialInstanceHP{};
+	double InstanceDestroyThreshold{};
 	
 public:	
 	ARealTarget();
@@ -47,6 +49,7 @@ public:
 	virtual const double GetDeformableResistance() override;
 	virtual const double GetDensity() override;
 	virtual TOptional<double> GetInstanceHP(const int32 Index) override;
+	virtual double GetInitialInstanceHP() const override;
 	virtual TOptional<FTransform> GetInstanceTransform(const int32 Index) override;
 	virtual void UpdateInstanceState(const int32 Index, const double NewHP) override;
 };
