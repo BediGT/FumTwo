@@ -20,7 +20,7 @@ void UPauseMenuWidget::ShowWidget()
 void UPauseMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	bIsFocusable = true;
+	SetIsFocusable(true);
 	
 	if (WidgetSettings)
 	{
@@ -75,5 +75,5 @@ void UPauseMenuWidget::OnQuitToMenuClicked()
 
 void UPauseMenuWidget::OnQuitClicked()
 {
-	UKismetSystemLibrary::QuitGame(GetWorld(), GetOwningPlayer(), EQuitPreference::Quit,true);
+	UKismetSystemLibrary::QuitGame(GetWorld(), GetOwningPlayer(), EQuitPreference::Quit, true);
 }

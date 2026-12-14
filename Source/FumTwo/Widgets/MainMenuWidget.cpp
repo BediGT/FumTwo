@@ -11,7 +11,7 @@
 void UMainMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	bIsFocusable = true;
+	SetIsFocusable(true);
 	
 	if (WidgetSettings)
 	{
