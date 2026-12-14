@@ -29,7 +29,7 @@ AProjectile::AProjectile()
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bSweepCollision = true;
 	
-	InitialLifeSpan = 10.f;
+	InitialLifeSpan = 3.f;
 }
 
 void AProjectile::BeginPlay()

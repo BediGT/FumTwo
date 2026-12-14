@@ -9,7 +9,10 @@ ARealTarget::ARealTarget()
 	PrimaryActorTick.bCanEverTick = false;
 
 	InstancedStaticMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Instanced Static Mesh"));
-	InstancedStaticMesh->SetCollisionProfileName(TEXT("OverlapAll"));
+	InstancedStaticMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    InstancedStaticMesh->SetCollisionObjectType(ECC_WorldStatic);
+    InstancedStaticMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    InstancedStaticMesh->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Overlap); // Projectile
 	InstancedStaticMesh->SetCanEverAffectNavigation(false);
 	InstancedStaticMesh->SetGenerateOverlapEvents(true);
 	InstancedStaticMesh->bMultiBodyOverlap = true;
