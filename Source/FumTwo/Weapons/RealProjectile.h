@@ -18,10 +18,10 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
-	const TObjectPtr<UProjectileProfileDataAsset> Profile{};
+	TObjectPtr<UProjectileProfileDataAsset> Profile{};
 	
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
-	const TObjectPtr<URealMaterialDataAsset> Material{};
+	TObjectPtr<URealMaterialDataAsset> Material{};
 	
 	double Length{};
 	
@@ -59,6 +59,10 @@ public:
 	virtual void SetVelocity(const FVector& NewVelocity) const override;
 	virtual double GetLength() const override;
 	virtual FVector GetLocation() const override;
+
+	// Setup (call before BeginPlay, e.g. between SpawnActorDeferred and FinishSpawning)
+	void SetProfile(UProjectileProfileDataAsset* NewProfile);
+	void SetMaterial(URealMaterialDataAsset* NewMaterial);
 	
 private:
 	void UpdateProjectile(float DeltaTime);

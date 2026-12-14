@@ -3,11 +3,11 @@
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/StrongObjectPtr.h"
-#include "../Math/RealSolver.h"
-#include "../Math/Utils.h"
-#include "../Math/RealMaterialDataAsset.h"
-#include "../Scenery/RealTargetInterface.h"
-#include "MockRealTarget.h"
+#include "../../Math/RealSolver.h"
+#include "../../Math/Utils.h"
+#include "../../Math/RealMaterialDataAsset.h"
+#include "../../Scenery/RealTargetInterface.h"
+#include "../Mocks/MockRealTarget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

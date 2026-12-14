@@ -4,8 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
-#include "../Math/RealSolver.h"
-#include "../Math/Utils.h"
+#include "../../Math/RealSolver.h"
+#include "../../Math/Utils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

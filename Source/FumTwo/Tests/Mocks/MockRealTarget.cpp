@@ -1,9 +1,9 @@
 // Test double for IRealTargetInterface used by automation tests (Source/FumTwo/Tests).
 
 #include "MockRealTarget.h"
-#include "../Math/RealMaterialDataAsset.h"
-#include "../Math/RealSolver.h"
-#include "../Math/Utils.h"
+#include "../../Math/RealMaterialDataAsset.h"
+#include "../../Math/RealSolver.h"
+#include "../../Math/Utils.h"
 
 void UMockRealTarget::Init(const URealMaterialDataAsset* InMaterial, const TArray<FTransform>& InCellTransforms)
 {

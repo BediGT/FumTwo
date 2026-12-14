@@ -52,4 +52,13 @@ public:
 	virtual double GetInitialInstanceHP() const override;
 	virtual TOptional<FTransform> GetInstanceTransform(const int32 Index) override;
 	virtual void UpdateInstanceState(const int32 Index, const double NewHP) override;
+
+	// Setup (call before BeginPlay, e.g. between SpawnActorDeferred and FinishSpawning)
+	void SetMaterial(const URealMaterialDataAsset* NewMaterial);
+	void SetDimensions(const FIntVector& NewDimensions);
+	void SetElementStaticMesh(UStaticMesh* NewMesh);
+
+	const FIntVector& GetDimensions() const;
+	int32 GetInstanceCount() const;
+	int32 GetDestroyedInstanceCount() const;
 };

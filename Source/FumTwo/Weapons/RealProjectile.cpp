@@ -213,3 +213,13 @@ FVector ARealProjectile::GetLocation() const
 {
 	return GetActorLocation();
 }
+
+void ARealProjectile::SetProfile(UProjectileProfileDataAsset* NewProfile)
+{
+	Profile = NewProfile;
+}
+
+void ARealProjectile::SetMaterial(URealMaterialDataAsset* NewMaterial)
+{
+	Material = NewMaterial;
+}

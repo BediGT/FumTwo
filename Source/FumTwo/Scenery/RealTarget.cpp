@@ -141,3 +141,39 @@ void ARealTarget::UpdateInstanceState(const int32 Index, const double NewHP)
 	else
 		InstancesHP[Index] = NewHP;
 }
+
+void ARealTarget::SetMaterial(const URealMaterialDataAsset* NewMaterial)
+{
+	Material = NewMaterial;
+}
+
+void ARealTarget::SetDimensions(const FIntVector& NewDimensions)
+{
+	Dimensions = NewDimensions;
+}
+
+void ARealTarget::SetElementStaticMesh(UStaticMesh* NewMesh)
+{
+	ElementStaticMesh = NewMesh;
+}
+
+const FIntVector& ARealTarget::GetDimensions() const
+{
+	return Dimensions;
+}
+
+int32 ARealTarget::GetInstanceCount() const
+{
+	return InstancesHP.Num();
+}
+
+int32 ARealTarget::GetDestroyedInstanceCount() const
+{
+	int32 Count = 0;
+	for (const double HP : InstancesHP)
+	{
+		if (HP <= 0.0)
+			++Count;
+	}
+	return Count;
+}
