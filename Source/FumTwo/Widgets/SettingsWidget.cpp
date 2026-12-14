@@ -10,7 +10,7 @@
 void USettingsWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	bIsFocusable = true;
+	SetIsFocusable(true);
 	
 	LoadGameSettings();
 	

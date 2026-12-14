@@ -12,8 +12,8 @@ struct FUMTWO_API FGameSettings
 	GENERATED_BODY()
 	
 	UPROPERTY()
-	float Sensitivity = 1.f;
+	float Sensitivity = 0.2f;
 	
 	UPROPERTY()
-	float FieldOfView = 1.f;
+	float FieldOfView = 98.f;
 };
