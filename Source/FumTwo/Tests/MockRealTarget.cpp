@@ -1,7 +1,7 @@
 // Test double for IRealTargetInterface used by automation tests (Source/FumTwo/Tests).
 
 #include "MockRealTarget.h"
-#include "../DataAssets/RealMaterialDataAsset.h"
+#include "../Math/RealMaterialDataAsset.h"
 #include "../Math/RealSolver.h"
 #include "../Math/Utils.h"
 

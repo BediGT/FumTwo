@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
-#include "../Interfaces/RealTargetInterface.h"
+#include "../Scenery/RealTargetInterface.h"
 #include "MockRealTarget.generated.h"
 
 class URealMaterialDataAsset;

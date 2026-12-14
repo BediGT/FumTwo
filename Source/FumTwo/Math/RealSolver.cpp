@@ -1,6 +1,6 @@
 #include "RealSolver.h"
-#include "../Interfaces/RealTargetInterface.h"
-#include "../Math/Utils.h"
+#include "../Scenery/RealTargetInterface.h"
+#include "Utils.h"
 #include <Math/UnrealMathUtility.h>
 #include <Math/MathFwd.h>
 #include <Engine/Engine.h>

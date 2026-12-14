@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "../Interfaces/RealTargetInterface.h"
+#include "RealTargetInterface.h"
 #include "RealTarget.generated.h"
 
 class UStaticMesh;

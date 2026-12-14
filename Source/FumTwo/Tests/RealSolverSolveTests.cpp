@@ -5,8 +5,8 @@
 #include "UObject/StrongObjectPtr.h"
 #include "../Math/RealSolver.h"
 #include "../Math/Utils.h"
-#include "../DataAssets/RealMaterialDataAsset.h"
-#include "../Interfaces/RealTargetInterface.h"
+#include "../Math/RealMaterialDataAsset.h"
+#include "../Scenery/RealTargetInterface.h"
 #include "MockRealTarget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
