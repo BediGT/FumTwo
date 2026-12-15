@@ -68,6 +68,13 @@
 
 \lstset{style=mystyle}
 
+% Wytyczne WIMiIP: podpisy rysunkow i tabel 10 pt, fragmenty kodu jako "Fragment kodu"
+\captionsetup{font=footnotesize}
+\renewcommand{\lstlistingname}{Fragment kodu}
+
+% Czerwone znaczniki miejsc do samodzielnego uzupelnienia
+\newcommand{\dopisz}[1]{\textcolor{red}{\textbf{[#1]}}}
+
 \author{Jakub Maksymilian Bednarczyk}
 
 \titlePL{Projekt i implementacja systemu symulacji balistycznej pocisku oraz dynamicznej destrukcji obiektów w silniku Unreal Engine 5}
@@ -79,6 +86,13 @@
 
 \date{2027}
 
+% Wytyczne WIMiIP: adresy WWW w pracy bez hiperlaczy -- \url wypisuje adres jako zwykly tekst
+\AtBeginDocument{\let\url\nolinkurl}
+
+% Klasa ustawia \flushbottom, ktory rozciaga odstepy w pionie, zeby wyrownac dol strony;
+% przy rysunkach i rownaniach daje to duze, puste przerwy, dlatego wylaczono
+\raggedbottom
+
 \begin{document}
 
 \maketitle
@@ -88,7 +102,8 @@
 % Definicja wszystkich rozdziałów
 \input{Chapters/01_Wstep}
 \input{Chapters/02_CzescAnalityczna}
-\input{Chapters/03_CzescSyntetyczna}
+\input{Chapters/03_ProjektSystemu}
+% \input{Chapters/OLD_MatModel} % stary szkic modelu, do przeniesienia do 3.3
 \input{Chapters/04_WykorzystanieNarzedziGenAI}
 \input{bibliography}
 

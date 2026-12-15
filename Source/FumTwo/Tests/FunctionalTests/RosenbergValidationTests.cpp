@@ -75,13 +75,12 @@ namespace RosenbergValidationTests
 	}
 }
 
-using namespace RosenbergValidationTests;
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealValidationPiekutowski1999,
 	"FumTwo.Functional.Validation.Piekutowski1999_OgiveRods_Al6061", FUMTWO_VALIDATION_TEST_FLAGS)
 
 bool FRealValidationPiekutowski1999::RunTest(const FString& Parameters)
 {
+	using namespace RosenbergValidationTests;
 	// AerMet 100 rod (E and density: typical values for this steel) and 6061-T651 target (density: typical value)
 	const TStrongObjectPtr<URealMaterialDataAsset> RodMaterial = MakeMaterial(1.72e9, 194e9, 7890.0);
 	const TStrongObjectPtr<URealMaterialDataAsset> TargetMaterial = MakeMaterial(0.42e9, 69e9, 2700.0);

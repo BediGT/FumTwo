@@ -1,0 +1,128 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart,calc}
+\tikzset{
+  cls/.style={draw, fill=white, rectangle split, rectangle split parts=3, rectangle split part align={center,left,left},
+              font=\scriptsize, text width=#1, inner sep=2.5pt, anchor=north},
+  cls/.default=5cm,
+  eng/.style={draw, fill=black!8, font=\scriptsize, inner sep=4pt, anchor=north},
+  gen/.style={-{Triangle[open,length=8pt,width=8pt]}},
+  real/.style={dashed,-{Triangle[open,length=8pt,width=8pt]}},
+  use/.style={dashed,-{Straight Barb[length=5pt,width=6pt]}},
+  asoc/.style={-{Straight Barb[length=5pt,width=6pt]}},
+  lab/.style={font=\tiny, inner sep=1.5pt},
+}
+\newcommand{\cname}[2]{\makebox[\linewidth]{\tiny #1}\\[-1pt]\makebox[\linewidth]{\textbf{#2}}}
+\newcommand{\sname}[1]{\makebox[\linewidth]{\textbf{#1}}}
+\newcommand{\st}[1]{\underline{#1}}
+\begin{document}
+\begin{tikzpicture}
+  % --- row 0: engine base class
+  \node[eng] (actor) at (3.2,0) {\textbf{AActor}};
+
+  % --- row 1
+  \node[cls=6.0cm] (aproj) at (3.2,-1.6) {\sname{AProjectile}
+    \nodepart{two}\#ProjectileMovement: UProjectileMovementComponent*\\
+    \#CollisionSphere: USphereComponent*
+    \nodepart{three}\#SetCollisionRadius(RadiusCm: double)\\
+    +Tick(DeltaTime: float)\\
+    +OnOverlapBegin(\dots)};
+  \node[cls=5.6cm] (iproj) at (9.8,-1.6) {\cname{«interface»}{IRealProjectileInterface}
+    \nodepart{two}\nodepart{three}+GetProfile(): UProjectileProfileDataAsset*\\
+    +GetMaterial(): URealMaterialDataAsset*\\
+    +GetProjVelocity(): FVector\\
+    +SetVelocity(NewVelocity: FVector)\\
+    +GetLength(): double\\
+    +GetLocation(): FVector};
+  \node[cls=6.8cm] (itarg) at (16.9,-1.6) {\cname{«interface»}{IRealTargetInterface}
+    \nodepart{two}\nodepart{three}+GetMaterial(): URealMaterialDataAsset*\\
+    +GetRigidResistance(): double\\
+    +GetDeformableResistance(): double\\
+    +GetDensity(): double\\
+    +GetInstanceHP(Index: int32): TOptional<double>\\
+    +GetInitialInstanceHP(): double\\
+    +GetInstanceTransform(Index: int32): TOptional<FTransform>\\
+    +UpdateInstanceState(Index: int32, NewHP: double)};
+
+  % --- row 2
+  \node[cls=6.0cm] (rproj) at (3.2,-6.9) {\sname{ARealProjectile}
+    \nodepart{two}-Length: double\\
+    -bDrawPath: bool\\
+    -CsvData: FString
+    \nodepart{three}+Tick(DeltaTime: float)\\
+    +OnOverlapBegin(\dots)\\
+    +EndPlay(EndPlayReason: EEndPlayReason::Type)\\
+    -UpdateProjectile(DeltaTime: float)\\
+    -UpdatePenetrationPotential()\\
+    -GetMass(): double};
+  \node[cls=3.8cm] (mat) at (9.8,-7.5) {\sname{URealMaterialDataAsset}
+    \nodepart{two}+YieldStrength: double\\
+    +YoungModulus: double\\
+    +Density: double
+    \nodepart{three}};
+  \node[cls=6.8cm] (rtarg) at (16.9,-6.9) {\sname{ARealTarget}
+    \nodepart{two}-InstancedStaticMesh: UInstancedStaticMeshComponent*\\
+    -Dimensions: FIntVector\\
+    -RigidResistance: double\\
+    -DeformableResistance: double\\
+    -InstancesHP: TArray<double>\\
+    -InitialInstanceHP: double\\
+    -InstanceDestroyThreshold: double
+    \nodepart{three}\#BeginPlay()\\
+    +OnConstruction(Transform: FTransform)\\
+    +SetMaterial(NewMaterial: URealMaterialDataAsset*)\\
+    +SetDimensions(NewDimensions: FIntVector)\\
+    +GetDestroyedInstanceCount(): int32};
+
+  % --- row 3
+  \node[cls=6.0cm] (prof) at (3.2,-14.2) {\sname{UProjectileProfileDataAsset}
+    \nodepart{two}+EffectiveLength: double\\
+    +Caliber: double\\
+    +AerodynamicCoefficient: double\\
+    +CrossArea: double
+    \nodepart{three}-CalculateProperties()};
+  \node[cls=9.6cm] (solver) at (13.6,-14.2) {\cname{«utility»}{FRealSolver}
+    \nodepart{two}\nodepart{three}\st{+Solve(ProjArgs, OverlapResults): TPair<double, double>}\\
+    \st{+IsRigid(ProjYieldStrength, ProjSpeed, Target): bool}\\
+    \st{+CalcRigidResistance(\dots): double}\\
+    \st{+CalcDeformableResistance(\dots): double}\\
+    \st{+CalcDeformationSpeedSq(\dots): double}\\
+    \st{+CalcPenetrationSpeed(\dots): double}\\
+    \st{+CalculateAT(Params, MaxPenetration, TimeStep): TTuple<double, double, double>}\\
+    \st{+IsRicochetPossible(\dots): bool}\\
+    \st{+CalcRicochetVelocity(\dots): FVector}\\
+    \st{+CalcCubeOverlapVol(\dots): double}};
+
+  % --- row 4
+  \node[cls=5.6cm] (math) at (13.6,-19.4) {\cname{«utility»}{Math}
+    \nodepart{two}\st{+AirDensity: double}\\
+    \st{+InstanceSize: double}\\
+    \st{+InstanceVol: double}
+    \nodepart{three}\st{+CalcKinEnergy(\dots): double}\\
+    \st{+CalcSpeedFromKinEnergy(\dots): double}\\
+    \st{+CalcDragAccelerationCm(\dots): FVector}};
+
+  % --- generalization / realization
+  \draw[gen] (aproj.north) -- (actor.south);
+  \draw[gen] (rproj.north) -- (aproj.south);
+  \draw[gen] (rtarg.east) -- ++(0.55,0) |- (actor.east);
+  \draw[real] ($(rproj.north)+(2.0,0)$) -- ($(iproj.south)+(-1.0,0)$);
+  \draw[real] (rtarg.north) -- (itarg.south);
+
+  % --- associations
+  \draw[asoc] (rproj.south) -- node[lab, right, pos=0.75] {-Profile} node[lab, left, pos=0.75] {0..1} (prof.north);
+  \draw[asoc] (rproj.east |- mat.west) -- node[lab, above, pos=0.7] {-Material} node[lab, below, pos=0.7] {0..1} (mat.west);
+  \draw[asoc] (rtarg.west |- mat.east) -- node[lab, above, pos=0.7] {-Material} node[lab, below, pos=0.7] {0..1} (mat.east);
+  \draw[asoc] ($(rproj.north)+(2.5,0)$) -- node[lab, above, sloped, pos=0.82] {-OverlapResults} node[lab, below, sloped, pos=0.82] {*} ($(itarg.south)+(-2.4,0)$);
+
+  % --- usage dependencies
+  \coordinate (pu) at ($(rproj.south)+(2.2,0)$);
+  \draw[use] (pu) -- (pu |- 0,-13.6) -- node[lab, above] {«use»} (9.4,-13.6) -- (9.4,0 |- solver.north);
+  \coordinate (ru) at ($(rtarg.south)+(0.8,0)$);
+  \draw[use] (ru) -- node[lab, right] {«use»} (ru |- solver.north);
+  \draw[use] (10.6,0 |- solver.north) -- node[lab, right, pos=0.3] {«use»} (10.6,0 |- mat.south);
+  \draw[use] (solver.south) -- node[lab, right] {«use»} (math.north);
+\end{tikzpicture}
+\end{document}

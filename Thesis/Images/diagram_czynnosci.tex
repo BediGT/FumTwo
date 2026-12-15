@@ -1,0 +1,43 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\tikzset{
+  act/.style={draw, rounded corners=6pt, minimum width=5.4cm, minimum height=0.85cm, align=center, font=\small},
+  dec/.style={draw, diamond, aspect=2.6, inner sep=1pt, align=center, font=\small},
+  flow/.style={-{Stealth}},
+  lab/.style={font=\scriptsize},
+}
+\begin{document}
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[circle, fill=black, minimum size=0.35cm] (start) {};
+  \node[act, below=of start] (a1) {Uwzględnienie oporu powietrza\\i grawitacji, ruch pocisku};
+  \node[dec, below=of a1] (d1) {Kontakt\\z celem?};
+  \node[act, below=of d1] (a2) {Wybór najbliższej komórki\\i modelu zachowania pocisku};
+  \node[dec, below=of a2] (d2) {Warunek\\rykoszetu?};
+  \node[act, below=of d2] (a3) {Obliczenie straty energii pocisku\\i komórek, od najbliższej};
+  \node[act, below=of a3] (a4) {Usunięcie komórek\\poniżej progu energii};
+  \node[dec, below=of a4] (d3) {Pocisk\\ma energię?};
+  \node[act, below=of d3] (a5) {Aktualizacja prędkości\\i długości pocisku};
+  \node[act, right=1.3cm of d3] (a6) {Zatrzymanie\\i usunięcie pocisku};
+  \node[act, right=1.3cm of d2] (a7) {Odbicie pocisku\\od powierzchni celu};
+  \node[circle, draw, minimum size=0.45cm, below=of a5] (end) {};
+  \node[circle, fill=black, minimum size=0.25cm] at (end) {};
+
+  \draw[flow] (start) -- (a1);
+  \draw[flow] (a1) -- (d1);
+  \draw[flow] (d1) -- node[lab, right] {tak} (a2);
+  \draw[flow] (a2) -- (d2);
+  \draw[flow] (d2) -- node[lab, right] {nie} (a3);
+  \draw[flow] (d2) -- node[lab, above] {tak} (a7);
+  \draw[flow] (a3) -- (a4);
+  \draw[flow] (a4) -- (d3);
+  \draw[flow] (d3) -- node[lab, right] {tak} (a5);
+  \draw[flow] (d3) -- node[lab, above] {nie} (a6);
+  \draw[flow] (a5) -- (end);
+  \draw[flow] (a6) |- (end);
+  \draw[flow] (a7.east) -- ++(0.5,0) |- (end.east);
+  \draw[flow] (d1.west) -- node[lab, above] {nie} ++(-2.0,0) |- (end.west);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,399 @@
+\newpage
+\section{Projekt systemu symulacji}
+\label{sec:projekt}
+
+W rozdziale przedstawiono projekt systemu symulacji balistycznej oraz niszczenia obiektów. Opis rozpoczyna się od wymagań stawianych systemowi i sposobów jego użycia (podrozdział~\ref{sec:wymagania}). Podrozdziały \ref{sec:zasada}--\ref{sec:architektura} omawiają zasadę działania systemu bez odwołań do kodu, model obliczeniowy lotu i~penetracji pocisku, przyjęte uproszczenia wraz z~ich uzasadnieniem oraz architekturę systemu. Szczegóły implementacji w~silniku Unreal Engine~5 opisano w~rozdziale~\ref{sec:implementacja}.
+
+\subsection{Wymagania i przypadki użycia}
+\label{sec:wymagania}
+
+W większości gier komputerowych trafienie pociskiem sprowadza się do odjęcia stałej liczby punktów życia, a~materiał, w~który trafił pocisk, nie ma wpływu na wynik strzału. Zadaniem projektowanego systemu jest zastąpienie tego podejścia modelem, w~którym wynik trafienia zależy od prędkości, wymiarów i~materiału pocisku oraz od materiału celu. System powstał jako część gry akcji z~perspektywy pierwszej osoby (ang. \textit{first-person shooter}), rozwijanej przez autora w~silniku Unreal Engine~5, i~korzysta z~jej istniejących elementów, takich jak broń i~postać gracza.
+
+System jest przeznaczony dla twórców gier, dlatego jego głównym użytkownikiem jest projektant. Projektant przygotowuje z~użyciem systemu zawartość gry: materiały, rodzaje amunicji oraz obiekty, które mogą zostać zniszczone. Potrzebuje on możliwości konfiguracji systemu bez zmian w~kodzie. Z~działania systemu korzysta również gracz, który oddaje strzały i~obserwuje ich skutki. Dla gracza najważniejsze są płynność działania gry oraz wiarygodne przebicia, rykoszety i~zniszczenia. Z~potrzeb obu grup wynikają wymagania funkcjonalne i~niefunkcjonalne oraz przypadki użycia systemu.
+
+\subsubsection{Wymagania funkcjonalne}
+
+Wymagania funkcjonalne zestawiono w~tabeli~\ref{tab:wymagania_funkcjonalne}. Każde wymaganie ma oznaczenie, do którego odwołuje się rozdział~\ref{sec:weryfikacja}, opisujący weryfikację działania systemu.
+
+\begin{table}[h!]
+\centering
+\caption{Wymagania funkcjonalne systemu}
+\label{tab:wymagania_funkcjonalne}
+\begin{tabularx}{\linewidth}{|c|X|}
+\hline
+\textbf{Oznaczenie} & \textbf{Opis wymagania} \\ \hline
+WF1 & Tor lotu pocisku jest wyznaczany z~uwzględnieniem grawitacji i~oporu powietrza. \\ \hline
+WF2 & Wynik trafienia zależy od prędkości, wymiarów i~materiału pocisku oraz od materiału celu. \\ \hline
+WF3 & System rozróżnia pocisk, który nie odkształca się podczas penetracji (pocisk sztywny), od pocisku, który ulega erozji, i~dla każdego z~tych przypadków stosuje odpowiedni model obliczeniowy. \\ \hline
+WF4 & Pocisk uderzający w~cel pod dużym kątem może odbić się od jego powierzchni (rykoszet). \\ \hline
+WF5 & Pocisk traci energię podczas penetracji. Może zatrzymać się w~celu albo przebić go i~lecieć dalej z~mniejszą prędkością. \\ \hline
+WF6 & Cel jest niszczony tylko w~miejscu trafienia, a~ilość usuniętego materiału zależy od energii przekazanej przez pocisk. \\ \hline
+WF7 & Materiały i~rodzaje amunicji są definiowane jako dane, bez zmian w~kodzie. \\ \hline
+WF8 & Obiekt zniszczalny jest zbudowany z~sześciennych komórek, a~jego wymiary i~materiał określa projektant. \\ \hline
+\end{tabularx}
+\par\smallskip
+{\footnotesize Źródło: opracowanie własne}
+\end{table}
+\FloatBarrier
+
+\subsubsection{Wymagania niefunkcjonalne}
+
+Oprócz wymagań funkcjonalnych przyjęto następujące wymagania niefunkcjonalne:
+\begin{itemize}
+    \item \textbf{Płynność działania.} Miarą płynności gry jest liczba klatek wyświetlanych w~ciągu sekundy (ang. \textit{frames per second}, FPS). Podczas korzystania z~systemu chwilowa liczba klatek na sekundę w~żadnym momencie nie spada poniżej 30~FPS, a~średnia liczba klatek na sekundę wynosi około 60~FPS. \dopisz{doprecyzować ,,około 60 FPS'', np. co najmniej 55 FPS} Wymaganie dotyczy platformy docelowej o~następujących parametrach: \dopisz{minimalne wymagania sprzętowe: procesor, karta graficzna, pamięć RAM, system operacyjny}.
+    \item \textbf{Zgodność z~literaturą.} Wyniki obliczeń systemu nie odbiegają o~więcej niż 5\% od wartości wyznaczonych bezpośrednio z~równań modeli opisanych w~\cite{rosenberg2012}. Kryterium to sprawdza poprawność implementacji modeli. Dla przypadków, w~których dostępne są wyniki eksperymentów, a~zastosowany model jest stosowalny, wyniki symulacji nie odbiegają o~więcej niż 15\% od wartości zmierzonych.
+    \item \textbf{Testowalność.} Kod systemu jest napisany w~sposób, który pozwala sprawdzać poprawność obliczeń testami automatycznymi.
+\end{itemize}
+
+\subsubsection{Przypadki użycia}
+
+Przypadki użycia systemu przedstawiono na diagramie przypadków użycia w~notacji UML (ang. \textit{Unified Modeling Language}), pokazanym na rys.~\ref{fig:przypadki_uzycia}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Images/przypadki_uzycia.pdf}
+    \captionsetup{justification=centering}
+    \caption{Diagram przypadków użycia systemu symulacji balistycznej}
+    \label{fig:przypadki_uzycia}
+    {\footnotesize Źródło: opracowanie własne}
+\end{figure}
+\FloatBarrier
+
+Przypadki użycia projektanta:
+\begin{itemize}
+    \item \textbf{Zdefiniowanie materiału.} Projektant tworzy nowy materiał, podając jego granicę plastyczności, moduł Younga i~gęstość. Materiał można przypisać zarówno do pocisku, jak i~do obiektu zniszczalnego (WF7).
+    \item \textbf{Zdefiniowanie profilu amunicji.} Projektant określa kaliber, długość efektywną i~współczynnik oporu aerodynamicznego pocisku (WF7).
+    \item \textbf{Zdefiniowanie obiektu zniszczalnego.} Projektant umieszcza w~świecie gry obiekt zbudowany z~sześciennych komórek, określa liczbę komórek w~każdym kierunku oraz materiał obiektu (WF6, WF8).
+\end{itemize}
+
+Przypadki użycia gracza:
+\begin{itemize}
+    \item \textbf{Oddanie strzału.} Gracz strzela z~broni, która wystrzeliwuje pocisk balistyczny. Pocisk leci po torze wyznaczanym przez system (WF1).
+    \item \textbf{Przebicie celu lub zatrzymanie pocisku.} Ten przypadek jest zawsze częścią oddania strzału, jeśli pocisk trafi w~cel. System oblicza, ile energii traci pocisk, czy zatrzyma się w~celu, czy przebije go na wylot, oraz które fragmenty celu zostaną zniszczone (WF2, WF3, WF5, WF6).
+    \item \textbf{Rykoszet.} Ten przypadek rozszerza oddanie strzału i~zachodzi tylko wtedy, gdy kąt uderzenia i~prędkość pocisku na to pozwalają. Pocisk odbija się od celu i~leci dalej w~nowym kierunku (WF4).
+\end{itemize}
+
+\subsection{Zasada działania systemu}
+\label{sec:zasada}
+
+System składa się z~trzech części: pocisku, celu oraz zestawu funkcji obliczeniowych, które na podstawie parametrów pocisku i~celu wyznaczają skutek trafienia. Pocisk i~cel są obiektami umieszczonymi w~świecie gry. Funkcje obliczeniowe nie przechowują żadnego stanu i~działają wyłącznie na przekazanych im danych.
+
+Cel jest zbudowany z~sześciennych komórek o~krawędzi 1~cm, ułożonych w~regularną siatkę. Każda komórka przechowuje energię potrzebną do usunięcia materiału, który jeszcze w~niej pozostał. Energia ta pełni rolę punktów życia komórki: maleje przy każdym trafieniu, a~gdy spadnie poniżej 1\% wartości początkowej, komórka znika ze świata gry. Dzięki temu zniszczenie celu ogranicza się do miejsca, przez które przeszedł pocisk, a~kształt otworu wynika bezpośrednio z~toru lotu.
+
+Pocisk jest opisany przez materiał (granicę plastyczności, moduł Younga i~gęstość) oraz profil (kaliber, długość efektywną i~współczynnik oporu aerodynamicznego). Pocisk ulegający erozji skraca się podczas penetracji, dlatego jego długość, a~wraz z~nią masa, zmienia się w~trakcie symulacji.
+
+Kontakt pocisku z~celem jest wykrywany przez silnik jako nakładanie się (ang. \textit{overlap}) bryły kolizji pocisku z~komórkami celu, a~nie jako zderzenie blokujące ruch. Pocisk nie zatrzymuje się zatem na pierwszej napotkanej powierzchni, a~jego dalszy ruch zależy wyłącznie od wyników obliczeń.
+
+Działanie systemu w~jednej klatce gry przedstawiono na diagramie czynności (rys.~\ref{fig:diagram_czynnosci}). Obliczenia przebiegają w~następującej kolejności:
+\begin{enumerate}
+    \item Prędkość pocisku jest zmniejszana o~wartość wynikającą z~oporu powietrza, a~silnik przesuwa pocisk zgodnie z~jego prędkością i~grawitacją.
+    \item Jeżeli w~trakcie ruchu pocisk zetknął się z~komórkami celu, wybierana jest komórka położona najbliżej wzdłuż kierunku lotu. Dla tej komórki ustalany jest model zachowania pocisku (sztywny albo deformowalny) i~sprawdzany jest warunek rykoszetu.
+    \item Jeżeli warunek rykoszetu jest spełniony, pocisk otrzymuje nową prędkość, skierowaną od powierzchni celu, i~kontynuuje lot.
+    \item W~przeciwnym razie komórki, z~którymi zetknął się pocisk, są przetwarzane kolejno, od najbliższej do najdalszej. Dla każdej z~nich obliczana jest energia tracona przez pocisk oraz ubytek energii komórki. Komórki, których energia spadła poniżej progu, są usuwane.
+    \item Jeżeli pocisk stracił całą energię, zatrzymuje się w~celu i~jest usuwany ze świata gry. W~przeciwnym razie leci dalej z~mniejszą prędkością, a~pocisk deformowalny także z~mniejszą długością.
+\end{enumerate}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\linewidth]{Images/diagram_czynnosci.pdf}
+    \captionsetup{justification=centering}
+    \caption{Diagram czynności systemu w~jednej klatce gry}
+    \label{fig:diagram_czynnosci}
+    {\footnotesize Źródło: opracowanie własne}
+\end{figure}
+\FloatBarrier
+
+\subsection{Model obliczeniowy}
+\label{sec:model}
+
+Model obliczeniowy składa się z~dwóch części. Pierwsza opisuje lot pocisku w~powietrzu (balistyka zewnętrzna), a~druga oddziaływanie pocisku z~celem (balistyka końcowa). Część dotycząca oddziaływania z~celem opiera się na modelach opisanych w~książce Rosenberga i~Dekela~\cite{rosenberg2012}. Wszystkie obliczenia prowadzone są w~jednostkach układu SI.
+
+\subsubsection{Lot pocisku}
+\label{sec:model_lot}
+
+Na pocisk w~locie działają grawitacja oraz siła oporu powietrza. Grawitację uwzględnia silnik gry, przyjmując przyspieszenie ziemskie $g = 9{,}8~\mathrm{m/s^2}$. Siłę oporu powietrza opisuje równanie:
+\begin{equation}
+    F_d = \frac{1}{2} C_d \rho_a A V^2
+    \label{eq:drag_force}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $F_d$ -- siła oporu powietrza $[\mathrm{N}]$,
+    \item $C_d$ -- współczynnik oporu aerodynamicznego pocisku $[-]$,
+    \item $\rho_a$ -- gęstość powietrza $[\mathrm{kg/m^3}]$,
+    \item $A = \pi r^2$ -- pole przekroju poprzecznego pocisku $[\mathrm{m^2}]$,
+    \item $r$ -- promień pocisku $[\mathrm{m}]$,
+    \item $V$ -- prędkość pocisku $[\mathrm{m/s}]$.
+\end{itemize}
+
+Przyjęto gęstość powietrza $\rho_a = 1{,}225~\mathrm{kg/m^3}$, odpowiadającą temperaturze 15\textdegree C na poziomie morza w~atmosferze wzorcowej (ang. \textit{standard atmosphere})~\cite{usstdatm1976}. Siła oporu jest skierowana przeciwnie do prędkości pocisku i~nadaje mu przyspieszenie:
+\begin{equation}
+    a_d = \frac{F_d}{m}
+    \label{eq:drag_acc}
+\end{equation}
+gdzie $m$ to masa pocisku $[\mathrm{kg}]$.
+
+Rzeczywisty pocisk ma złożony kształt, dlatego w~modelu zastąpiono go walcem o~tym samym promieniu i~tej samej masie. Długość takiego walca nazywana jest długością efektywną pocisku~\cite{rosenberg2012}:
+\begin{equation}
+    L_{\mathrm{eff}} = \frac{m}{\pi r^2 \rho_p}
+    \label{eq:leff}
+\end{equation}
+gdzie $\rho_p$ to gęstość materiału pocisku $[\mathrm{kg/m^3}]$.
+
+Długość efektywna jest jednym z~parametrów profilu amunicji. Pocisk ulegający erozji skraca się, dlatego w~modelu przechowywana jest jego chwilowa długość $L$, a~masa jest wyznaczana z~przekształconego równania~\eqref{eq:leff}:
+\begin{equation}
+    m = \pi r^2 \rho_p L
+    \label{eq:mass}
+\end{equation}
+
+W~modelu pocisk jest więc opisany kilkoma uproszczonymi kształtami, z~których każdy służy do innego celu:
+\begin{itemize}
+    \item Do obliczenia masy i~energii kinetycznej pocisk jest walcem o~promieniu $r$ i~długości $L$, zgodnie z~równaniem~\eqref{eq:mass}.
+    \item Do obliczenia oporu celu i~progu odkształcenia pocisku przyjmuje się, że pocisk ma czubek ostrołukowy (punkt~\ref{sec:model_wybor}).
+    \item Do wykrywania kontaktu z~celem silnik używa kuli o~promieniu $r$, przesuwanej wzdłuż toru lotu. Przekrój kuli nie zależy od jej orientacji, dlatego szerokość pasa, który zakreśla poruszający się pocisk, jest zawsze równa jego kalibrowi.
+    \item Do obliczenia objętości materiału, z~którą styka się pocisk w~komórce celu, pocisk jest walcem o~promieniu $r$, którego oś pokrywa się z~torem lotu (punkt~\ref{sec:model_cel}).
+\end{itemize}
+
+Prędkość pocisku jest aktualizowana raz na klatkę gry. Grawitację uwzględnia silnik, a~zmianę prędkości wynikającą z~oporu powietrza wyznacza się jawną metodą Eulera, czyli zakładając, że przyspieszenie jest stałe przez cały czas trwania klatki:
+\begin{equation}
+    \vec{V}_{k+1} = \vec{V}_k - a_{d,k} \frac{\vec{V}_k}{|\vec{V}_k|} \Delta t
+    \label{eq:euler_drag}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $\vec{V}_k$ -- wektor prędkości pocisku w~klatce $k$ $[\mathrm{m/s}]$,
+    \item $a_{d,k}$ -- przyspieszenie wynikające z~oporu powietrza w~klatce $k$, obliczone z~równań \eqref{eq:drag_force} i~\eqref{eq:drag_acc} $[\mathrm{m/s^2}]$,
+    \item $\vec{V}_k / |\vec{V}_k|$ -- wektor jednostkowy wskazujący kierunek ruchu pocisku; znak minus oznacza, że opór działa przeciwnie do kierunku ruchu $[-]$,
+    \item $\Delta t$ -- czas trwania klatki $[\mathrm{s}]$.
+\end{itemize}
+
+\subsubsection{Cel jako siatka komórek}
+\label{sec:model_cel}
+
+Cel jest zbudowany z~sześciennych komórek o~krawędzi $a = 1~\mathrm{cm}$ i~objętości $\Omega_k = a^3$. Komórki pełnią rolę wokseli (ang. \textit{voxel}), czyli trójwymiarowych odpowiedników pikseli. W~obecnej implementacji cel ma postać prostopadłościanu, a~wszystkie jego komórki są wykonane z~tego samego materiału, opisanego granicą plastyczności $Y_t$, modułem Younga $E_t$ i~gęstością $\rho_t$.
+
+Reprezentacja celu w~postaci komórek ma istotną zaletę: kształt obiektu wynika wyłącznie z~rozmieszczenia komórek. Pozwala to budować obiekty o~dowolnej sylwetce, choć ich powierzchnia ma schodkowy wygląd, charakterystyczny dla wokseli. Model obliczeniowy rozpatruje każdą komórkę osobno, dlatego przypisanie innego materiału do każdej komórki wymaga zmian tylko w~sposobie przechowywania danych celu, a~nie w~samych obliczeniach.
+
+Opór materiału celu $R_t$ jest ciśnieniem, jakie cel wywiera na wnikający w~niego pocisk. Ciśnienie ma wymiar energii na jednostkę objętości ($1~\mathrm{Pa} = 1~\mathrm{J/m^3}$), dlatego iloczyn oporu i~objętości można traktować jako pracę potrzebną do przepchnięcia pocisku przez daną objętość materiału. Na tej podstawie energię początkową komórki zdefiniowano jako:
+\begin{equation}
+    W_{k,0} = R_{t,\mathrm{s}} \Omega_k
+    \label{eq:cell_energy}
+\end{equation}
+gdzie $R_{t,\mathrm{s}}$ to opór celu dla pocisku sztywnego $[\mathrm{Pa}]$, opisany w~punkcie~\ref{sec:model_wybor}.
+
+Bieżąca energia komórki $W_k$ maleje przy kolejnych trafieniach. Komórka jest usuwana, gdy spełniony jest warunek:
+\begin{equation}
+    W_k < 0{,}01\, W_{k,0}
+    \label{eq:cell_threshold}
+\end{equation}
+
+Próg ten ma znaczenie numeryczne. Bez niego w~celu mogłyby pozostawać komórki o~znikomej energii, które nie stawiają realnego oporu, a~nadal są widoczne.
+
+Pocisk zwykle przechodzi tylko przez część komórki. Ilość materiału, z~którą styka się pocisk, opisuje objętość części wspólnej $\Omega_{ov}$ komórki oraz walca o~promieniu pocisku, którego oś pokrywa się z~torem lotu. Objętość ta jest obliczana numerycznie: przekrój pocisku dzieli się na 512 pól o~równej powierzchni (16 pierścieni po 32 wycinki), a~dla każdego pola wyznacza się długość odcinka toru leżącego wewnątrz komórki. Na tej podstawie wyznaczana jest średnia droga pocisku w~komórce:
+\begin{equation}
+    P_{\max} = \frac{\Omega_{ov}}{\pi r^2}
+    \label{eq:pmax}
+\end{equation}
+gdzie $P_{\max}$ to największa głębokość, na jaką pocisk może wniknąć w~daną komórkę, zanim ją opuści $[\mathrm{m}]$.
+
+\subsubsection{Wybór między pociskiem sztywnym a~deformowalnym}
+\label{sec:model_wybor}
+
+Zachowanie pocisku po uderzeniu w~cel zależy od tego, czy pocisk się odkształca. Pocisk wykonany z~materiału znacznie twardszego od celu zachowuje się jak ciało sztywne. Pocisk z~materiału słabszego ulega erozji: jego przednia część jest stopniowo niszczona, a~pocisk się skraca~\cite{rosenberg2012}. Oba przypadki opisują inne równania, dlatego przed obliczeniem penetracji należy ustalić, który z~nich zachodzi.
+
+Opór celu dla pocisku sztywnego, oznaczany $R_{t,\mathrm{s}}$, opisuje empiryczna zależność~\cite{rosenberg2012}:
+\begin{equation}
+    R_{t,\mathrm{s}} = Y_t \left( 1{,}1 \ln\left(\frac{E_t}{Y_t}\right) - \Phi \right)
+    \label{eq:rt_rigid}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $Y_t$ -- granica plastyczności materiału celu $[\mathrm{Pa}]$,
+    \item $E_t$ -- moduł Younga materiału celu $[\mathrm{Pa}]$,
+    \item $\Phi$ -- współczynnik kształtu czubka pocisku $[-]$.
+\end{itemize}
+
+Współczynnik $\Phi$ wynosi 1,15 dla czubka ostrołukowego, 0,93 dla stożkowego i~0,2 dla kulistego~\cite{rosenberg2012}. W~systemie przyjęto czubek ostrołukowy, typowy dla amunicji karabinowej, czyli $\Phi = 1{,}15$. Zależność~\eqref{eq:rt_rigid} wyznaczono na podstawie eksperymentów z~celami ze stopów aluminium i~ze stali o~granicy plastyczności od 0,05 do 0,8~GPa~\cite{rosenberg2012}. Konsekwencje stosowania jej poza tym zakresem omówiono w~podrozdziale~\ref{sec:uproszczenia}.
+
+Opór celu dla pocisku ulegającego erozji, oznaczany $R_{t,\mathrm{e}}$, jest mniejszy i~opisuje go zależność~\cite{rosenberg2012}:
+\begin{equation}
+    R_{t,\mathrm{e}} = Y_t \left( \frac{2}{3} \ln\left(\frac{E_t}{Y_t}\right) + 1{,}21 \right)
+    \label{eq:rt_deform}
+\end{equation}
+
+Zależność~\eqref{eq:rt_deform} dopasowano do wyników badań wyłącznie dla celów stalowych~\cite{rosenberg2012}.
+
+Model wnikania pocisku ulegającego erozji ma sens tylko wtedy, gdy granica plastyczności pocisku $Y_p$ jest mniejsza od oporu celu $R_{t,\mathrm{e}}$. W~przeciwnym razie pocisk traktuje się jako sztywny~\cite{rosenberg2012}. Dla $Y_p < R_{t,\mathrm{e}}$ o~zachowaniu pocisku decyduje jego prędkość. Rosenberg i~Dekel podają prędkość progową $V_d$, powyżej której pocisk zaczyna się odkształcać~\cite{rosenberg2012}:
+\begin{equation}
+    V_d = \sqrt{\frac{Y_p - \Delta}{b \rho_t}}, \qquad \Delta = \frac{R_{t,\mathrm{s}} - 4 Y_t}{2}
+    \label{eq:vd}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $Y_p$ -- granica plastyczności materiału pocisku $[\mathrm{Pa}]$,
+    \item $\rho_t$ -- gęstość materiału celu $[\mathrm{kg/m^3}]$,
+    \item $b$ -- współczynnik zależny od kształtu czubka, dla czubka ostrołukowego $b = 0{,}15$ $[-]$.
+\end{itemize}
+
+Ostatecznie pocisk jest traktowany jako sztywny, gdy $Y_p \geq R_{t,\mathrm{e}}$ albo gdy $V < V_d$. Jeżeli $Y_p \leq \Delta$, wyrażenie pod pierwiastkiem w~równaniu~\eqref{eq:vd} jest niedodatnie, a~pocisk odkształca się przy każdej prędkości. Wybór modelu odbywa się osobno dla każdej komórki, z~użyciem bieżącej prędkości pocisku. Pocisk, który zwolnił w~trakcie penetracji, może więc w~dalszej części celu zachowywać się jak sztywny.
+
+\subsubsection{Penetracja pocisku sztywnego}
+\label{sec:model_sztywny}
+
+Dla pocisku sztywnego, który wnika w~cel o~stałym oporze, głębokość penetracji wynosi~\cite{rosenberg2012}:
+\begin{equation}
+    P = \frac{\rho_p L_{\mathrm{eff}} V^2}{2 R_{t,\mathrm{s}}}
+    \label{eq:penetration_rigid}
+\end{equation}
+gdzie $P$ to głębokość penetracji $[\mathrm{m}]$.
+
+Mnożąc obie strony równania~\eqref{eq:penetration_rigid} przez $R_{t,\mathrm{s}} \pi r^2$ i~korzystając z~równania~\eqref{eq:mass}, otrzymuje się:
+\begin{equation}
+    E_k = \frac{m V^2}{2} = R_{t,\mathrm{s}} \pi r^2 P
+    \label{eq:rigid_energy}
+\end{equation}
+gdzie $E_k$ to energia kinetyczna pocisku $[\mathrm{J}]$.
+
+Prawa strona równania~\eqref{eq:rigid_energy} to iloczyn oporu celu i~objętości materiału, przez który przeszedł pocisk. Pocisk sztywny traci zatem energię $R_{t,\mathrm{s}}$ na każdy metr sześcienny pokonanego materiału. Jest to ta sama wielkość, którą przyjęto jako energię komórki w~równaniu~\eqref{eq:cell_energy}. Energia tracona przez pocisk w~jednej komórce wynosi:
+\begin{equation}
+    \Delta E = \min\left( E_k,\; W_k,\; W_{k,0} \frac{\Omega_{ov}}{\Omega_k} \right)
+    \label{eq:rigid_cell_loss}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $\Delta E$ -- energia tracona przez pocisk w~komórce i~jednocześnie odejmowana od energii komórki $[\mathrm{J}]$,
+    \item $W_k$ -- bieżąca energia komórki, czyli energia potrzebna do usunięcia materiału, który w~niej pozostał $[\mathrm{J}]$,
+    \item $W_{k,0}\,\Omega_{ov}/\Omega_k$ -- energia potrzebna do usunięcia materiału w~części komórki, przez którą przechodzi pocisk $[\mathrm{J}]$.
+\end{itemize}
+
+Ta sama energia jest odejmowana od energii pocisku i~od energii komórki. Ograniczenie przez $W_k$ uwzględnia komórki uszkodzone wcześniejszymi trafieniami, a~ograniczenie przez $E_k$ oznacza, że pocisk nie może oddać więcej energii, niż posiada. Długość pocisku sztywnego się nie zmienia, a~jego nowa prędkość wynika z~pozostałej energii kinetycznej.
+
+\subsubsection{Penetracja pocisku deformowalnego}
+\label{sec:model_deform}
+
+Wnikanie pocisku ulegającego erozji opisuje model Alekseevskiiego--Tate'a~\cite{rosenberg2012}. W~modelu tym przód pocisku porusza się z~prędkością wnikania $U$, mniejszą niż prędkość tylnej części pocisku $V$. Różnica tych prędkości odpowiada tempu, w~jakim niszczony jest przód pocisku. Na granicy między pociskiem a~celem ciśnienia wywierane przez oba ciała są równe, co opisuje zmodyfikowane równanie Bernoulliego:
+\begin{equation}
+    \frac{1}{2}\rho_p (V - U)^2 + Y_p = \frac{1}{2}\rho_t U^2 + R_{t,\mathrm{e}}
+    \label{eq:bernoulli}
+\end{equation}
+
+Wnikanie jest możliwe tylko dla $U > 0$. Podstawiając $U = 0$ do równania~\eqref{eq:bernoulli}, otrzymuje się prędkość krytyczną $V_c$, poniżej której pocisk nie wnika w~cel:
+\begin{equation}
+    V_c = \sqrt{\frac{2(R_{t,\mathrm{e}} - Y_p)}{\rho_p}}
+    \label{eq:vc}
+\end{equation}
+
+Rozwiązanie równania~\eqref{eq:bernoulli} względem $U$ ma postać:
+\begin{equation}
+    U = \frac{V - \sqrt{\mu^2 V^2 + (1 - \mu^2) V_c^2}}{1 - \mu^2}, \qquad \mu = \sqrt{\frac{\rho_t}{\rho_p}}
+    \label{eq:penetration_vel}
+\end{equation}
+gdzie $\mu$ to pierwiastek ze stosunku gęstości celu i~pocisku $[-]$. Dla $\mu = 1$ równanie~\eqref{eq:bernoulli} staje się liniowe względem $U$ i~ma rozwiązanie $U = \frac{1}{2}\left(V - V_c^2/V\right)$.
+
+Tylna część pocisku jest hamowana przez naprężenie równe granicy plastyczności pocisku, a~przód pocisku jest stopniowo niszczony. Opisują to równania:
+\begin{equation}
+    \frac{dV}{dt} = -\frac{Y_p}{\rho_p L}, \qquad \frac{dL}{dt} = -(V - U), \qquad \frac{dP}{dt} = U
+    \label{eq:at_system}
+\end{equation}
+gdzie $t$ to czas $[\mathrm{s}]$.
+
+Układ równań~\eqref{eq:at_system} nie ma prostego rozwiązania w~postaci jawnej, dlatego jest rozwiązywany numerycznie metodą Eulera z~krokiem czasowym $\Delta t_{AT} = 10^{-7}~\mathrm{s}$. Obliczenia prowadzone są osobno dla każdej komórki i~kończą się, gdy zachodzi jeden z~warunków:
+\begin{itemize}
+    \item Pocisk osiągnął głębokość $P = P_{\max}$, czyli opuścił komórkę.
+    \item Prędkość pocisku spadła do wartości $V \leq V_c$, czyli pocisk zatrzymał się w~komórce.
+    \item Długość pocisku spadła poniżej $1~\mathrm{\mu m}$, czyli pocisk uległ całkowitej erozji. Próg ma charakter numeryczny: zapobiega dzieleniu przez zero w~równaniu~\eqref{eq:at_system}, a~pozostała część pocisku ma pomijalnie małą energię.
+\end{itemize}
+
+Ubytek energii komórki jest proporcjonalny do objętości materiału usuniętego przez pocisk. Objętość ta jest częścią $\Omega_{ov}$ odpowiadającą stosunkowi osiągniętej głębokości $P$ do największej możliwej głębokości $P_{\max}$:
+\begin{equation}
+    \Delta W_k = \min\left( W_k,\; W_{k,0} \frac{\Omega_{ov}}{\Omega_k} \frac{P}{P_{\max}} \right)
+    \label{eq:deform_cell_loss}
+\end{equation}
+
+Nowa energia kinetyczna pocisku jest obliczana z~jego nowej prędkości $V$ i~nowej długości $L$ na podstawie równania~\eqref{eq:mass}. Jeżeli pocisk zatrzymał się wewnątrz komórki ($P < P_{\max}$), jego energia jest zerowana, a~obliczenia dla dalszych komórek są pomijane. Jeżeli prędkość pocisku już przy wejściu do komórki nie przekracza $V_c$, pocisk zatrzymuje się bez uszkadzania komórki.
+
+\subsubsection{Rykoszet}
+\label{sec:model_rykoszet}
+
+Pocisk uderzający w~cel pod dużym kątem może się od niego odbić. Warunek rykoszetu dla pocisku ulegającego erozji podają Rosenberg i~Dekel~\cite{rosenberg2012}:
+\begin{equation}
+    \tan^2 \beta > \frac{\rho_p V^2}{R_t} \cdot \frac{V + U}{V - U}
+    \label{eq:ricochet}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $\beta$ -- kąt między kierunkiem lotu pocisku a~normalną do powierzchni celu $[\mathrm{rad}]$,
+    \item $R_t$ -- opór celu, równy $R_{t,\mathrm{s}}$ dla pocisku sztywnego i~$R_{t,\mathrm{e}}$ dla pocisku deformowalnego $[\mathrm{Pa}]$.
+\end{itemize}
+
+Dla pocisku sztywnego przyjmuje się $U = 0$, a~warunek~\eqref{eq:ricochet} upraszcza się do postaci $\tan^2 \beta > \rho_p V^2 / R_{t,\mathrm{s}}$. Warunek jest sprawdzany tylko dla komórki położonej najbliżej wzdłuż toru lotu, przed obliczeniem penetracji.
+
+Prędkość pocisku po rykoszecie wyznaczono na podstawie pracy Goldsmitha~\cite{goldsmith1999}. Prędkość pocisku rozkłada się na składową normalną $V_n$, prostopadłą do powierzchni celu, oraz składową styczną $\vec{V}_t$. Składowa styczna nie zmienia się. Składowa normalna zmienia zwrot, a~jej wartość jest ograniczona przez prędkość, jaką może nadać pociskowi energia odkształcenia sprężystego zgromadzona w~jego materiale:
+\begin{equation}
+    \vec{V}' = \vec{V}_t + \min\left( |V_n|,\; \frac{Y_p}{\sqrt{\rho_p E_p}} \right) \vec{n}
+    \label{eq:ricochet_velocity}
+\end{equation}
+gdzie:
+\begin{itemize}[label={}, leftmargin=1.2cm, itemsep=1pt, parsep=0pt, topsep=3pt]
+    \item $\vec{V}'$ -- prędkość pocisku po rykoszecie $[\mathrm{m/s}]$,
+    \item $\vec{n}$ -- jednostkowy wektor normalny do powierzchni celu, skierowany na zewnątrz celu $[-]$,
+    \item $E_p$ -- moduł Younga materiału pocisku $[\mathrm{Pa}]$.
+\end{itemize}
+
+Dla typowych metali graniczna prędkość $Y_p / \sqrt{\rho_p E_p}$ nie przekracza kilkudziesięciu metrów na sekundę. Przy dużych prędkościach uderzenia pocisk po rykoszecie porusza się więc prawie równolegle do powierzchni celu, co jest zgodne z~obserwacjami opisanymi w~\cite{goldsmith1999}.
+
+\subsection{Przyjęte uproszczenia}
+\label{sec:uproszczenia}
+
+Model opisany w~podrozdziale~\ref{sec:model} upraszcza zjawiska zachodzące podczas trafienia pocisku w~cel. Wynikają one z~wymagania działania w~czasie rzeczywistym, z~założenia, że cel zbudowany z~wokseli może mieć dowolny kształt, oraz z~zakresu stosowalności modeli dostępnych w~literaturze. Uproszczenia przyjęto świadomie, każde z~nich opisano wraz z~uzasadnieniem.
+
+\textbf{Każda komórka jest traktowana jak fragment celu o~nieskończonej grubości.} Zależności~\eqref{eq:rt_rigid} i~\eqref{eq:rt_deform} wyznaczono dla celów tak grubych, że pocisk nie dociera do ich tylnej powierzchni. Dla cienkich płyt opór jest mniejszy, ponieważ materiał może odkształcać się w~kierunku tylnej powierzchni. Rosenberg i~Dekel podają, że dla płyt o~grubości porównywalnej ze średnicą pocisku naprężenie oporu wynosi około $2Y_t$, podczas gdy $R_{t,\mathrm{s}}$ dla celów grubych jest kilkukrotnie większe~\cite{rosenberg2012}. System może więc zawyżać odporność cienkich płyt. Uproszczenie przyjęto, ponieważ cel zbudowany z~wokseli może mieć dowolny kształt i~może być częściowo zniszczony, przez co jego grubość w~miejscu trafienia nie jest jednoznacznie określona. Opis oporu jedną wartością dla całego materiału sprawia, że każda komórka może być rozpatrywana niezależnie od pozostałych.
+
+\textbf{Wszystkie pociski mają czubek ostrołukowy.} Współczynniki $\Phi$ i~$b$ zależą od kształtu czubka pocisku, ale w~systemie przyjęto jedną wartość dla wszystkich pocisków. Czubek ostrołukowy jest typowy dla amunicji karabinowej, którą opisują profile amunicji w~systemie. Przy ostrym czubku pocisk rozpycha materiał celu na boki i~nie wybija z~niego korka, dlatego zjawisko wybijania korka (ang. \textit{plugging}) pominięto.
+
+\textbf{Zależności opisujące opór celu stosowane są poza zakresem, dla którego je wyznaczono.} Zależność~\eqref{eq:rt_rigid} wyznaczono dla celów ze stopów aluminium i~ze stali o~granicy plastyczności od 0,05 do 0,8~GPa, a~zależność~\eqref{eq:rt_deform} wyłącznie dla celów stalowych~\cite{rosenberg2012}. W~systemie obie zależności stosowane są dla wszystkich materiałów, ponieważ w~wykorzystanym źródle nie podano odpowiedników dla innych materiałów. Dla materiałów znacznie różniących się od stali i~aluminium, na przykład ołowiu lub wolframu, obliczony opór celu może odbiegać od rzeczywistego.
+
+\textbf{Przejście między pociskiem sztywnym a~deformowalnym jest skokowe.} W~rzeczywistości pocisk w~pobliżu prędkości $V_d$ odkształca się częściowo, a~przejście między oboma zachowaniami jest stopniowe~\cite{rosenberg2012}. W~systemie pocisk jest w~danej chwili albo sztywny, albo deformowalny, co upraszcza obliczenia i~pozwala wykorzystać dwa sprawdzone modele bez ich łączenia.
+
+\textbf{Energia pocisku i~energia komórki nie są ze sobą bilansowane dla pocisku deformowalnego.} Strata energii pocisku wynika z~równań~\eqref{eq:at_system}, a~ubytek energii komórki z~równania~\eqref{eq:deform_cell_loss}. Obie wartości są obliczane niezależnie. Przyjęto, że różnica między energią utraconą przez pocisk a~energią pochłoniętą przez komórki została zużyta na odkształcenie i~erozję pocisku. Model Alekseevskiiego--Tate'a opisuje zachowanie pocisku, ale nie określa, ile energii pochłania materiał celu w~określonym miejscu. Powiązanie ubytku komórki z~objętością usuniętego materiału sprawia, że wielkość otworu odpowiada drodze, jaką pokonał pocisk.
+
+\textbf{Pocisk jest walcem, którego oś zawsze pokrywa się z~kierunkiem prędkości.} Pocisk opisano długością efektywną i~promieniem. Przyjęto, że pocisk jest zawsze skierowany czubkiem w~stronę, w~którą się porusza. W~rzeczywistości oś pocisku może odchylać się od kierunku prędkości (ang. \textit{yaw}): podczas lotu pocisk wykonuje drgania wokół toru, które tłumi jego obrót wokół własnej osi, a~podczas penetracji odchylenie może narastać, aż pocisk zacznie się przewracać i~zmieni kierunek ruchu wewnątrz celu. W~modelu pominięto zarówno odchylenie osi pocisku, jak i~jego obrót wokół własnej osi. Kierunek ruchu zmienia się tylko podczas rykoszetu.
+
+\textbf{Opór powietrza ma stały współczynnik.} Współczynnik $C_d$ rzeczywistego pocisku zależy od prędkości, zwłaszcza w~pobliżu prędkości dźwięku. W~systemie przyjęto stałą wartość $C_d$ dla danego profilu amunicji oraz stałą gęstość powietrza, a~wiatr pominięto.
+
+\textbf{Cel jest podzielony na komórki o~krawędzi 1~cm.} Rozmiar komórki określa dokładność kształtu otworu oraz liczbę obiektów, które musi obsłużyć silnik. Cel o~wymiarach $5 \times 50 \times 50$ komórek składa się z~12~500 komórek. Mniejsze komórki zwiększyłyby dokładność, ale również czas obliczeń i~zużycie pamięci. Komórki nie oddziałują ze sobą, dlatego pominięto pękanie materiału i~odpryski z~tylnej powierzchni celu.
+
+\textbf{Rykoszet nie zmniejsza prędkości stycznej.} Goldsmith opisuje, że w~przypadku pocisków sztywnych krater powstający w~celu zmniejsza również składową styczną prędkości~\cite{goldsmith1999}. Zjawisko to pominięto, a~utratę energii przy rykoszecie opisuje wyłącznie ograniczenie składowej normalnej w~równaniu~\eqref{eq:ricochet_velocity}.
+
+\textbf{Pocisk zbyt wolny do penetracji zatrzymuje się bez uszkodzenia celu.} W~rzeczywistości taki pocisk pozostawia w~celu wgniecenie. Odkształcenie mniejsze niż jedna komórka nie może jednak zostać przedstawione w~modelu opartym na siatce komórek.
+
+\subsection{Architektura systemu}
+\label{sec:architektura}
+
+System został podzielony na klasy odpowiadające częściom opisanym w~podrozdziale~\ref{sec:zasada}. Zależności między nimi przedstawiono na diagramie klas w~notacji UML (rys.~\ref{fig:diagram_klas}). Na diagramie pokazano wybrane atrybuty i~operacje. Podkreślenie oznacza składowe statyczne, a~wielokropek w~nawiasie pominiętą listę parametrów. Klasę bazową silnika \texttt{AActor} przedstawiono na szarym tle, bez atrybutów i~operacji. Stereotyp «utility» oznacza klasę lub przestrzeń nazw zawierającą wyłącznie składowe statyczne.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=\linewidth]{Images/diagram_klas.pdf}
+    \captionsetup{justification=centering}
+    \caption{Diagram klas systemu symulacji balistycznej}
+    \label{fig:diagram_klas}
+    {\footnotesize Źródło: opracowanie własne}
+\end{figure}
+\FloatBarrier
+
+Klasa \texttt{ARealProjectile} opisuje pocisk. Dziedziczy po klasie \texttt{AProjectile}, będącej częścią gry, dzięki czemu korzysta z~istniejącego mechanizmu ruchu i~wykrywania kolizji. W~każdej klatce klasa uwzględnia opór powietrza, zbiera kontakty z~komórkami celu zgłaszane przez silnik i~przekazuje je do obliczeń. Na końcu działania zapisuje przebieg prędkości pocisku do pliku CSV.
+
+Klasa \texttt{ARealTarget} opisuje cel. Przechowuje siatkę komórek, wyświetlanych przez silnik jako instancje jednej siatki trójwymiarowej (ang. \textit{instanced static mesh}), oraz tablicę energii komórek. Przy uruchomieniu gry oblicza opory $R_{t,\mathrm{s}}$ i~$R_{t,\mathrm{e}}$ oraz energię początkową komórek, a~podczas rozgrywki zmniejsza ją po trafieniach i~ukrywa komórki, które zostały usunięte.
+
+Klasa \texttt{FRealSolver} zawiera funkcje statyczne realizujące model obliczeniowy: wybór modelu zachowania pocisku (sztywny albo deformowalny), obliczenie oporu celu, rozwiązanie modelu Alekseevskiiego--Tate'a, sprawdzenie warunku rykoszetu, obliczenie prędkości po rykoszecie i~objętości części wspólnej pocisku z~komórką. Funkcja \texttt{Solve()} przetwarza kolejne komórki i~zwraca nową energię kinetyczną oraz długość pocisku. Pomocnicze stałe i~funkcje, takie jak gęstość powietrza czy obliczenie energii kinetycznej, umieszczono w~przestrzeni nazw \texttt{Math}.
+
+Parametry materiałów i~amunicji są przechowywane w~zasobach danych silnika (ang. \textit{Data Asset}). Klasa \texttt{URealMaterialDataAsset} opisuje materiał, a~klasa \texttt{UProjectileProfileDataAsset} profil amunicji. Jeden zasób może być używany przez wiele pocisków i~celów, a~dodanie nowego materiału lub rodzaju amunicji nie wymaga zmian w~kodzie (wymaganie WF7).
+
+W~projekcie zastosowano następujące rozwiązania:
+\begin{itemize}
+    \item \textbf{Interfejsy.} Funkcje obliczeniowe odwołują się do celu wyłącznie przez interfejs \texttt{IRealTargetInterface}, a~nie przez konkretną klasę. Pozwala to zastąpić cel w~testach obiektem zastępczym (ang. \textit{mock}), który nie wymaga uruchomienia świata gry. W~ten sam sposób pocisk udostępnia swoje parametry przez interfejs \texttt{IRealProjectileInterface}.
+    \item \textbf{Obiekt typu (ang. \textit{Type Object}).} Wspólne parametry wielu obiektów są przechowywane w~osobnym obiekcie danych, czyli w~zasobie materiału lub profilu amunicji, a~nie w~każdym pocisku i~celu z~osobna.
+    \item \textbf{Funkcje statyczne bez stanu.} Klasa \texttt{FRealSolver} zawiera wyłącznie funkcje statyczne i~nie przechowuje danych między wywołaniami. Wynik każdej funkcji zależy tylko od jej argumentów, co ułatwia testowanie i~pozwala sprawdzać obliczenia niezależnie od silnika. Jedynym skutkiem ubocznym jest zmiana energii komórek przez funkcję \texttt{Solve()}, która odbywa się przez interfejs celu przekazany jako argument.
+    \item \textbf{Rozdzielenie jednostek.} Silnik Unreal Engine wyraża odległości w~centymetrach, a~funkcje obliczeniowe działają w~jednostkach układu SI. Przeliczenia jednostek wykonywane są przy przekazywaniu danych między silnikiem a~funkcjami obliczeniowymi.
+\end{itemize}

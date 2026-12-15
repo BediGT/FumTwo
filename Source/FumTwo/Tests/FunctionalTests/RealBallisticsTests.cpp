@@ -54,8 +54,6 @@ namespace RealBallisticsTests
 	}
 }
 
-using namespace RealBallisticsTests;
-
 // --- Penetration -------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalPenetrationThickTarget,
@@ -63,6 +61,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalPenetrationThickTarget,
 
 bool FRealFunctionalPenetrationThickTarget::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	const FRealShotSetup Setup = ThickSteelShot();
 	FRealShotResult Result;
 	if (!RunShot(*this, TEXT("ThickTarget"), Setup, Result))
@@ -85,6 +84,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalPerforationThinPlate,
 
 bool FRealFunctionalPerforationThinPlate::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	const FRealShotSetup Setup = MakeSetup(TEXT("DA_50_BMG_AP"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 1, 20, 20 }, 880.0);
 	FRealShotResult Result;
 	if (!RunShot(*this, TEXT("ThinPlate"), Setup, Result))
@@ -105,6 +105,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalRicochetGrazingAngle,
 
 bool FRealFunctionalRicochetGrazingAngle::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	const FRealShotSetup Setup = MakeSetup(TEXT("DA_9mm_Luger"), TEXT("DA_Lead"), TEXT("DA_HardSteel"), { 5, 40, 40 }, 360.0, 75.0);
 	FRealShotResult Result;
 	if (!RunShot(*this, TEXT("GrazingRicochet"), Setup, Result))
@@ -124,6 +125,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalHarderCoreGoesDeeper,
 
 bool FRealFunctionalHarderCoreGoesDeeper::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	FRealShotResult Lead, Tungsten;
 	if (!RunShot(*this, TEXT("CoreLead"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Lead"), TEXT("DA_SoftSteel"), { 30, 20, 20 }, 840.0), Lead) ||
 		!RunShot(*this, TEXT("CoreTungsten"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_SoftSteel"), { 30, 20, 20 }, 840.0), Tungsten))
@@ -138,6 +140,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalFasterGoesDeeper,
 
 bool FRealFunctionalFasterGoesDeeper::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	FRealShotResult Slow, Fast;
 	if (!RunShot(*this, TEXT("Speed500"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 500.0), Slow) ||
 		!RunShot(*this, TEXT("Speed800"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 800.0), Fast))
@@ -155,6 +158,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalDeterminism,
 
 bool FRealFunctionalDeterminism::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	FRealShotResult First, Second;
 	if (!RunShot(*this, TEXT("Determinism1"), ThickSteelShot(), First) ||
 		!RunShot(*this, TEXT("Determinism2"), ThickSteelShot(), Second))
@@ -172,6 +176,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalTimeStepSensitivity,
 
 bool FRealFunctionalTimeStepSensitivity::RunTest(const FString& Parameters)
 {
+	using namespace RealBallisticsTests;
 	// Game-like step (60 FPS) against a 10x smaller step; the difference is reported, the limit is only a sanity check
 	FRealShotResult Game, Fine;
 	if (!RunShot(*this, TEXT("TimeStep60"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 800.0, 0.0, 1.0 / 60.0), Game) ||

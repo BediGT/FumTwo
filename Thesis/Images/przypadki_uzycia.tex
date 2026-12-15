@@ -1,0 +1,42 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\tikzset{
+  uc/.style={draw, ellipse, minimum width=4.6cm, minimum height=1.0cm, align=center, font=\small},
+  rel/.style={-{Stealth[open]}, dashed, font=\scriptsize},
+}
+\newcommand{\actor}[3]{% #1 name, #2 position, #3 label
+  \begin{scope}[shift={#2}]
+    \draw (0,0.9) circle (0.22);
+    \draw (0,0.68) -- (0,0.05);
+    \draw (-0.4,0.45) -- (0.4,0.45);
+    \draw (0,0.05) -- (-0.3,-0.45);
+    \draw (0,0.05) -- (0.3,-0.45);
+    \node[font=\small, align=center] at (0,-0.85) {#3};
+    \coordinate (#1) at (0,0.4);
+  \end{scope}}
+\begin{document}
+\begin{tikzpicture}
+  \draw[rounded corners] (-3.0,-4.6) rectangle (7.2,4.3);
+  \node[font=\small\bfseries, anchor=north] at (2.1,4.2) {System symulacji balistycznej};
+
+  \node[uc] (uc1) at (-0.3,1.9) {Oddanie strzału};
+  \node[uc] (uc2) at (4.6,0.6) {Przebicie celu lub\\zatrzymanie pocisku};
+  \node[uc] (uc3) at (4.6,3.0) {Rykoszet};
+
+  \node[uc] (uc4) at (0,-0.6) {Zdefiniowanie materiału};
+  \node[uc] (uc5) at (0,-2.1) {Zdefiniowanie profilu amunicji};
+  \node[uc] (uc6) at (0,-3.6) {Zdefiniowanie\\obiektu zniszczalnego};
+
+  \actor{gracz}{(-6,2.0)}{Gracz}
+  \actor{tworca}{(-6,-2.4)}{Projektant}
+
+  \draw (gracz) -- (uc1.west);
+  \foreach \u in {uc4,uc5,uc6} \draw (tworca) -- (\u.west);
+
+  \draw[rel] (uc1) -- node[below, sloped] {«include»} (uc2);
+  \draw[rel] (uc3) -- node[above, sloped] {«extend»} (uc1);
+\end{tikzpicture}
+\end{document}

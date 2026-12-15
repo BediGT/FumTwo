@@ -3,6 +3,25 @@
 
 #include "MainMenuController.h"
 #include "../Widgets/MainMenuWidget.h"
+#include "GameFramework/GameUserSettings.h"
+
+namespace
+{
+	// Sets every graphics quality option to the lowest level (Low) and saves it
+	void ApplyLowestGraphicsSettings()
+	{
+		// In the editor this would change the editor's own quality settings
+		if (GIsEditor)
+			return;
+
+		UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+		if (!Settings)
+			return;
+
+		Settings->SetOverallScalabilityLevel(0);
+		Settings->ApplySettings(false);
+	}
+}
 
 AMainMenuController::AMainMenuController()
 {
@@ -12,6 +31,8 @@ AMainMenuController::AMainMenuController()
 void AMainMenuController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	ApplyLowestGraphicsSettings();
 
 	bShowMouseCursor  = true;
 
