@@ -3,6 +3,31 @@
 
 #include "MainMenuController.h"
 #include "../Widgets/MainMenuWidget.h"
+#include "GameFramework/GameUserSettings.h"
+
+namespace
+{
+	constexpr float FrameRateLimit = 60.f;
+
+	void ApplyDefaultGraphicsSettings()
+	{
+		if (GIsEditor)
+			return;
+
+		UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+		if (!Settings)
+			return;
+
+		if (Settings->GetLastGPUBenchmarkResult() < 0.f)
+		{
+			Settings->RunHardwareBenchmark();
+			Settings->ApplyHardwareBenchmarkResults();
+		}
+
+		Settings->SetFrameRateLimit(FrameRateLimit);
+		Settings->ApplySettings(false);
+	}
+}
 
 AMainMenuController::AMainMenuController()
 {
@@ -12,6 +37,8 @@ AMainMenuController::AMainMenuController()
 void AMainMenuController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	ApplyDefaultGraphicsSettings();
 
 	bShowMouseCursor  = true;
 
