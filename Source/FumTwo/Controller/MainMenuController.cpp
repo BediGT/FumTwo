@@ -1,6 +1,5 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "MainMenuController.h"
 #include "../Widgets/MainMenuWidget.h"
 #include "GameFramework/GameUserSettings.h"
@@ -38,7 +37,8 @@ void AMainMenuController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	ApplyDefaultGraphicsSettings();
+	if (GIsFirstInstance)
+		ApplyDefaultGraphicsSettings();
 
 	bShowMouseCursor  = true;
 
