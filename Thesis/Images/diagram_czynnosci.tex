@@ -12,8 +12,9 @@
 \begin{document}
 \begin{tikzpicture}[node distance=0.55cm]
   \node[circle, fill=black, minimum size=0.35cm] (start) {};
-  \node[act, below=of start] (a1) {Uwzględnienie oporu powietrza\\i grawitacji, ruch pocisku};
-  \node[dec, below=of a1] (d1) {Kontakt\\z celem?};
+  \node[act, below=of start] (a1) {Ruch pocisku z przeciągnięciem\\(grawitacja), zebranie kontaktów};
+  \node[act, below=of a1] (a0) {Uwzględnienie oporu powietrza};
+  \node[dec, below=of a0] (d1) {Kontakt\\z celem?};
   \node[act, below=of d1] (a2) {Wybór najbliższej komórki\\i modelu zachowania pocisku};
   \node[dec, below=of a2] (d2) {Warunek\\rykoszetu?};
   \node[act, below=of d2] (a3) {Obliczenie straty energii pocisku\\i komórek, od najbliższej};
@@ -26,7 +27,8 @@
   \node[circle, fill=black, minimum size=0.25cm] at (end) {};
 
   \draw[flow] (start) -- (a1);
-  \draw[flow] (a1) -- (d1);
+  \draw[flow] (a1) -- (a0);
+  \draw[flow] (a0) -- (d1);
   \draw[flow] (d1) -- node[lab, right] {tak} (a2);
   \draw[flow] (a2) -- (d2);
   \draw[flow] (d2) -- node[lab, right] {nie} (a3);

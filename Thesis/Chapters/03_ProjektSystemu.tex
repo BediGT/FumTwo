@@ -38,11 +38,11 @@ WF8 & Obiekt zniszczalny jest zbudowany z~sześciennych komórek, a~jego wymiary
 
 \subsubsection{Wymagania niefunkcjonalne}
 
-Oprócz wymagań funkcjonalnych przyjęto następujące wymagania niefunkcjonalne:
+Oprócz wymagań funkcjonalnych przyjęto wymagania niefunkcjonalne, oznaczone symbolami WNF1--WNF3:
 \begin{itemize}
-    \item \textbf{Płynność działania.} Miarą płynności gry jest liczba klatek wyświetlanych w~ciągu sekundy (ang. \textit{frames per second}, FPS). Podczas korzystania z~systemu chwilowa liczba klatek na sekundę w~żadnym momencie nie spada poniżej 30~FPS, a~średnia liczba klatek na sekundę wynosi około 60~FPS. \dopisz{doprecyzować ,,około 60 FPS'', np. co najmniej 55 FPS} Wymaganie dotyczy platformy docelowej o~następujących parametrach: \dopisz{minimalne wymagania sprzętowe: procesor, karta graficzna, pamięć RAM, system operacyjny}.
-    \item \textbf{Zgodność z~literaturą.} Wyniki obliczeń systemu nie odbiegają o~więcej niż 5\% od wartości wyznaczonych bezpośrednio z~równań modeli opisanych w~\cite{rosenberg2012}. Kryterium to sprawdza poprawność implementacji modeli. Dla przypadków, w~których dostępne są wyniki eksperymentów, a~zastosowany model jest stosowalny, wyniki symulacji nie odbiegają o~więcej niż 15\% od wartości zmierzonych.
-    \item \textbf{Testowalność.} Kod systemu jest napisany w~sposób, który pozwala sprawdzać poprawność obliczeń testami automatycznymi.
+    \item \textbf{WNF1. Płynność działania.} Miarą płynności gry jest liczba klatek wyświetlanych w~ciągu sekundy (ang. \textit{frames per second}, FPS). Podczas korzystania z~systemu chwilowa liczba klatek na sekundę w~żadnym momencie nie spada poniżej 30~FPS, a~średnia liczba klatek na sekundę wynosi około 60~FPS. \dopisz{doprecyzować ,,około 60 FPS'', np. co najmniej 55 FPS} Parametry komputera, na którym sprawdzono to wymaganie, podano w~rozdziale~\ref{sec:weryfikacja}.
+    \item \textbf{WNF2. Zgodność z~literaturą.} Wyniki obliczeń systemu nie odbiegają o~więcej niż 5\% od wartości wyznaczonych bezpośrednio z~równań modeli opisanych w~\cite{rosenberg2012}. Kryterium to sprawdza poprawność implementacji modeli. Dla przypadków, w~których dostępne są wyniki eksperymentów, a~zastosowany model jest stosowalny, wyniki symulacji nie odbiegają o~więcej niż 15\% od wartości zmierzonych.
+    \item \textbf{WNF3. Testowalność.} Kod systemu jest napisany w~sposób, który pozwala sprawdzać poprawność obliczeń testami automatycznymi.
 \end{itemize}
 
 \subsubsection{Przypadki użycia}
@@ -78,20 +78,25 @@ Przypadki użycia gracza:
 
 System składa się z~trzech części: pocisku, celu oraz zestawu funkcji obliczeniowych, które na podstawie parametrów pocisku i~celu wyznaczają skutek trafienia. Pocisk i~cel są obiektami umieszczonymi w~świecie gry. Funkcje obliczeniowe nie przechowują żadnego stanu i~działają wyłącznie na przekazanych im danych.
 
-Cel jest zbudowany z~sześciennych komórek o~krawędzi 1~cm, ułożonych w~regularną siatkę. Każda komórka przechowuje energię potrzebną do usunięcia materiału, który jeszcze w~niej pozostał. Energia ta pełni rolę punktów życia komórki: maleje przy każdym trafieniu, a~gdy spadnie poniżej 1\% wartości początkowej, komórka znika ze świata gry. Dzięki temu zniszczenie celu ogranicza się do miejsca, przez które przeszedł pocisk, a~kształt otworu wynika bezpośrednio z~toru lotu.
+Cel jest zbudowany z~sześciennych komórek o~krawędzi 1~cm, ułożonych w~regularną siatkę. Każda komórka przechowuje energię potrzebną do usunięcia materiału, który jeszcze w~niej pozostał. Energia ta pełni rolę punktów życia komórki: maleje przy każdym trafieniu, a~gdy spadnie poniżej 1\% wartości początkowej, komórka jest ukrywana i nie jest brana pod uwagę przy obliczeniach kolizji. Dzięki temu zniszczenie celu ogranicza się do miejsca, przez które przeszedł pocisk, a~kształt otworu wynika bezpośrednio z~toru lotu.
 
-Pocisk jest opisany przez materiał (granicę plastyczności, moduł Younga i~gęstość) oraz profil (kaliber, długość efektywną i~współczynnik oporu aerodynamicznego). Pocisk ulegający erozji skraca się podczas penetracji, dlatego jego długość, a~wraz z~nią masa, zmienia się w~trakcie symulacji.
+Pocisk jest opisany przez materiał (granicę plastyczności, moduł Younga i~gęstość) oraz profil (kaliber, długość efektywną i~współczynnik oporu aerodynamicznego). Materiał, profil i~prędkość początkową pocisku ustala projektant w~ustawieniach danego rodzaju pocisku, a~broń w~chwili strzału tworzy pocisk tego rodzaju. Pocisk ulegający erozji skraca się podczas penetracji, dlatego jego długość, a~wraz z~nią masa, zmienia się w~trakcie symulacji.
 
 Kontakt pocisku z~celem jest wykrywany przez silnik jako nakładanie się (ang. \textit{overlap}) bryły kolizji pocisku z~komórkami celu, a~nie jako zderzenie blokujące ruch. Pocisk nie zatrzymuje się zatem na pierwszej napotkanej powierzchni, a~jego dalszy ruch zależy wyłącznie od wyników obliczeń.
 
 Działanie systemu w~jednej klatce gry przedstawiono na diagramie czynności (rys.~\ref{fig:diagram_czynnosci}). Obliczenia przebiegają w~następującej kolejności:
 \begin{enumerate}
-    \item Prędkość pocisku jest zmniejszana o~wartość wynikającą z~oporu powietrza, a~silnik przesuwa pocisk zgodnie z~jego prędkością i~grawitacją.
+    \item Silnik przesuwa pocisk o~odcinek wynikający z~jego prędkości i~grawitacji. Ruch odbywa się z~przeciągnięciem (ang. \textit{sweep}): bryła kolizji pocisku jest przesuwana w~sposób ciągły wzdłuż całego odcinka, a~silnik zgłasza wszystkie komórki celu, z~którymi zetknęła się na tej drodze.
+    \item Prędkość pocisku jest zmniejszana o~wartość wynikającą z~oporu powietrza.
     \item Jeżeli w~trakcie ruchu pocisk zetknął się z~komórkami celu, wybierana jest komórka położona najbliżej wzdłuż kierunku lotu. Dla tej komórki ustalany jest model zachowania pocisku (sztywny albo deformowalny) i~sprawdzany jest warunek rykoszetu.
     \item Jeżeli warunek rykoszetu jest spełniony, pocisk otrzymuje nową prędkość, skierowaną od powierzchni celu, i~kontynuuje lot.
     \item W~przeciwnym razie komórki, z~którymi zetknął się pocisk, są przetwarzane kolejno, od najbliższej do najdalszej. Dla każdej z~nich obliczana jest energia tracona przez pocisk oraz ubytek energii komórki. Komórki, których energia spadła poniżej progu, są usuwane.
     \item Jeżeli pocisk stracił całą energię, zatrzymuje się w~celu i~jest usuwany ze świata gry. W~przeciwnym razie leci dalej z~mniejszą prędkością, a~pocisk deformowalny także z~mniejszą długością.
 \end{enumerate}
+
+Ruch z~przeciągnięciem zapobiega tunelowaniu (ang. \textit{tunneling}), czyli sytuacji, w~której szybki pocisk przelatuje przez cienki obiekt bez wykrycia kontaktu. Gdyby silnik sprawdzał kolizje tylko w~położeniu pocisku na końcu klatki, pocisk lecący z~prędkością 880~m/s przy 60~FPS przesuwałby się o~blisko 15~m między kolejnymi sprawdzeniami i~mógłby ominąć cel o~grubości kilku centymetrów.
+
+Skutki kontaktu z~celem są obliczane raz na klatkę, po wykonaniu całego ruchu. W~chwili obliczeń pocisk może więc znajdować się już za celem. Jeżeli przebił cel, leci dalej z~miejsca, do którego doszedł w~tej klatce, ale z~nową prędkością. Jeżeli zatrzymał się w~celu, jest usuwany jeszcze przed wyświetleniem klatki, więc gracz nie widzi go za celem.
 
 \begin{figure}[h!]
     \centering
@@ -195,6 +200,18 @@ Pocisk zwykle przechodzi tylko przez część komórki. Ilość materiału, z~kt
     \label{eq:pmax}
 \end{equation}
 gdzie $P_{\max}$ to największa głębokość, na jaką pocisk może wniknąć w~daną komórkę, zanim ją opuści $[\mathrm{m}]$.
+
+Sposób obliczania objętości $\Omega_{ov}$ pokazano na rys.~\ref{fig:przekroj_komorki}. Długość odcinka toru wewnątrz komórki jest wyznaczana osobno dla każdego pola przekroju, a~suma iloczynów tych długości i~pól daje objętość części wspólnej.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.95\linewidth]{Images/przekroj_komorki.pdf}
+    \captionsetup{justification=centering}
+    \caption{Obliczanie objętości części wspólnej pocisku i~komórki celu (na rysunku pokazano mniej pól niż w~obliczeniach)}
+    \label{fig:przekroj_komorki}
+    {\footnotesize Źródło: opracowanie własne}
+\end{figure}
+\FloatBarrier
 
 \subsubsection{Wybór między pociskiem sztywnym a~deformowalnym}
 \label{sec:model_wybor}
@@ -326,7 +343,7 @@ gdzie:
     \item $R_t$ -- opór celu, równy $R_{t,\mathrm{s}}$ dla pocisku sztywnego i~$R_{t,\mathrm{e}}$ dla pocisku deformowalnego $[\mathrm{Pa}]$.
 \end{itemize}
 
-Dla pocisku sztywnego przyjmuje się $U = 0$, a~warunek~\eqref{eq:ricochet} upraszcza się do postaci $\tan^2 \beta > \rho_p V^2 / R_{t,\mathrm{s}}$. Warunek jest sprawdzany tylko dla komórki położonej najbliżej wzdłuż toru lotu, przed obliczeniem penetracji.
+Dla pocisku sztywnego przyjęto $U = 0$, a~warunek~\eqref{eq:ricochet} upraszcza się do postaci $\tan^2 \beta > \rho_p V^2 / R_{t,\mathrm{s}}$. Jest to założenie przyjęte w~niniejszej pracy, omówione w~podrozdziale~\ref{sec:uproszczenia}. Warunek jest sprawdzany tylko dla komórki położonej najbliżej wzdłuż toru lotu, przed obliczeniem penetracji. Kąt $\beta$ jest mierzony względem normalnej do ściany tej komórki.
 
 Prędkość pocisku po rykoszecie wyznaczono na podstawie pracy Goldsmitha~\cite{goldsmith1999}. Prędkość pocisku rozkłada się na składową normalną $V_n$, prostopadłą do powierzchni celu, oraz składową styczną $\vec{V}_t$. Składowa styczna nie zmienia się. Składowa normalna zmienia zwrot, a~jej wartość jest ograniczona przez prędkość, jaką może nadać pociskowi energia odkształcenia sprężystego zgromadzona w~jego materiale:
 \begin{equation}
@@ -339,6 +356,18 @@ gdzie:
     \item $\vec{n}$ -- jednostkowy wektor normalny do powierzchni celu, skierowany na zewnątrz celu $[-]$,
     \item $E_p$ -- moduł Younga materiału pocisku $[\mathrm{Pa}]$.
 \end{itemize}
+
+Rozkład prędkości pocisku przed rykoszetem i~po nim pokazano na rys.~\ref{fig:rykoszet}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{Images/rykoszet.pdf}
+    \captionsetup{justification=centering}
+    \caption{Prędkość pocisku przed rykoszetem i~po nim}
+    \label{fig:rykoszet}
+    {\footnotesize Źródło: opracowanie własne}
+\end{figure}
+\FloatBarrier
 
 Dla typowych metali graniczna prędkość $Y_p / \sqrt{\rho_p E_p}$ nie przekracza kilkudziesięciu metrów na sekundę. Przy dużych prędkościach uderzenia pocisk po rykoszecie porusza się więc prawie równolegle do powierzchni celu, co jest zgodne z~obserwacjami opisanymi w~\cite{goldsmith1999}.
 
@@ -363,7 +392,11 @@ Model opisany w~podrozdziale~\ref{sec:model} upraszcza zjawiska zachodzące podc
 
 \textbf{Cel jest podzielony na komórki o~krawędzi 1~cm.} Rozmiar komórki określa dokładność kształtu otworu oraz liczbę obiektów, które musi obsłużyć silnik. Cel o~wymiarach $5 \times 50 \times 50$ komórek składa się z~12~500 komórek. Mniejsze komórki zwiększyłyby dokładność, ale również czas obliczeń i~zużycie pamięci. Komórki nie oddziałują ze sobą, dlatego pominięto pękanie materiału i~odpryski z~tylnej powierzchni celu.
 
-\textbf{Rykoszet nie zmniejsza prędkości stycznej.} Goldsmith opisuje, że w~przypadku pocisków sztywnych krater powstający w~celu zmniejsza również składową styczną prędkości~\cite{goldsmith1999}. Zjawisko to pominięto, a~utratę energii przy rykoszecie opisuje wyłącznie ograniczenie składowej normalnej w~równaniu~\eqref{eq:ricochet_velocity}.
+\textbf{Skutki trafienia są obliczane raz na klatkę, po wykonaniu ruchu.} Silnik najpierw przesuwa pocisk o~cały odcinek przypadający na klatkę, a~dopiero potem obliczana jest utrata energii w~celu. Pocisk, który przebił cel, kontynuuje lot z~położenia osiągniętego na końcu klatki, choć część tej drogi powinien pokonać już z~mniejszą prędkością. Opór powietrza również jest uwzględniany raz na klatkę, metodą Eulera, dlatego wynik symulacji zależy w~niewielkim stopniu od liczby klatek na sekundę. Błąd ten oszacowano w~rozdziale~\ref{sec:weryfikacja}. Uproszczenie pozwala obsłużyć cały kontakt z~celem jednym zestawem obliczeń na klatkę, bez dzielenia ruchu pocisku na mniejsze kroki.
+
+\textbf{Warunek rykoszetu pocisku sztywnego wyprowadzono z~warunku dla pocisku ulegającego erozji.} Rosenberg i~Dekel podają warunek~\eqref{eq:ricochet} dla pocisków ulegających erozji~\cite{rosenberg2012}. Dla pocisku sztywnego przyjęto w~nim $U = 0$, ponieważ przód takiego pocisku nie jest niszczony. Założenie to nie zostało sprawdzone eksperymentalnie. Przyjęto je, ponieważ w~wykorzystanym źródle nie podano osobnego warunku rykoszetu dla pocisku sztywnego.
+
+\textbf{Kąt rykoszetu jest liczony względem ściany komórki.} Normalna do powierzchni celu jest normalną do ściany komórki, w~którą uderzył pocisk. Dla celu w~kształcie prostopadłościanu jest to normalna do jego powierzchni. Dla obiektu o~ukośnej powierzchni, zbudowanego ze schodkowo ułożonych komórek, kąt uderzenia liczony względem ściany komórki może różnić się od kąta względem powierzchni widocznej dla gracza.
 
 \textbf{Pocisk zbyt wolny do penetracji zatrzymuje się bez uszkodzenia celu.} W~rzeczywistości taki pocisk pozostawia w~celu wgniecenie. Odkształcenie mniejsze niż jedna komórka nie może jednak zostać przedstawione w~modelu opartym na siatce komórek.
 
@@ -382,7 +415,7 @@ System został podzielony na klasy odpowiadające częściom opisanym w~podrozdz
 \end{figure}
 \FloatBarrier
 
-Klasa \texttt{ARealProjectile} opisuje pocisk. Dziedziczy po klasie \texttt{AProjectile}, będącej częścią gry, dzięki czemu korzysta z~istniejącego mechanizmu ruchu i~wykrywania kolizji. W~każdej klatce klasa uwzględnia opór powietrza, zbiera kontakty z~komórkami celu zgłaszane przez silnik i~przekazuje je do obliczeń. Na końcu działania zapisuje przebieg prędkości pocisku do pliku CSV.
+Klasa \texttt{ARealProjectile} opisuje pocisk. Dziedziczy po klasie \texttt{AProjectile}, będącej częścią gry, dzięki czemu korzysta z~istniejącego mechanizmu ruchu i~wykrywania kolizji. W~każdej klatce klasa uwzględnia opór powietrza, zbiera kontakty z~komórkami celu zgłaszane przez silnik i~przekazuje je do obliczeń. Pocisk jest tworzony przez broń gry (klasa \texttt{AWeapon}), która w~chwili strzału tworzy obiekt wskazanej klasy pocisku. Profil, materiał i~prędkość początkową ustawia się w~tej klasie, dlatego przygotowanie nowego rodzaju amunicji nie wymaga zmian w~kodzie broni.
 
 Klasa \texttt{ARealTarget} opisuje cel. Przechowuje siatkę komórek, wyświetlanych przez silnik jako instancje jednej siatki trójwymiarowej (ang. \textit{instanced static mesh}), oraz tablicę energii komórek. Przy uruchomieniu gry oblicza opory $R_{t,\mathrm{s}}$ i~$R_{t,\mathrm{e}}$ oraz energię początkową komórek, a~podczas rozgrywki zmniejsza ją po trafieniach i~ukrywa komórki, które zostały usunięte.
 

@@ -1,0 +1,54 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usetikzlibrary{arrows.meta,calc,decorations.pathreplacing}
+\begin{document}
+\begin{tikzpicture}[font=\small]
+  % ---------- (a) przekroj pocisku: pierscienie o rownym polu i wycinki
+  \begin{scope}
+    \def\R{1.7}
+    \fill[black!25] (0,0) -- ({\R*sqrt(3/4)*cos(45)},{\R*sqrt(3/4)*sin(45)})
+         arc[start angle=45,end angle=90,radius={\R*sqrt(3/4)}] -- (0,0);
+    \fill[white] (0,0) circle ({\R*sqrt(2/4)});
+    \fill[black!25] ({\R*sqrt(3/4)*cos(45)},{\R*sqrt(3/4)*sin(45)})
+         arc[start angle=45,end angle=90,radius={\R*sqrt(3/4)}]
+         -- (0,{\R*sqrt(2/4)})
+         arc[start angle=90,end angle=45,radius={\R*sqrt(2/4)}] -- cycle;
+    \foreach \k in {1,2,3,4} \draw (0,0) circle ({\R*sqrt(\k/4)});
+    \foreach \a in {0,45,...,315} \draw (0,0) -- (\a:\R);
+    \draw[-{Stealth}] (0,0) -- node[right, pos=0.6, font=\footnotesize] {$r$} (-90+20:\R);
+    \node[font=\footnotesize, align=center] at (0,-2.35) {(a) przekrój pocisku\\podzielony na pola};
+    \draw[-{Stealth}, thin] (-1.5,2.2) node[above, font=\footnotesize] {jedno pole} -- (0.45,1.2);
+  \end{scope}
+
+  % ---------- (b) widok z boku: komorka i walec pocisku
+  \begin{scope}[xshift=5.2cm, yshift=-2.0cm]
+    \def\a{4}
+    \def\ang{-18}
+    \def\r{0.75}
+    \coordinate (C) at (2.0,2.3);
+    % pas walca przyciety do komorki (Omega_ov)
+    \begin{scope}
+      \clip (0,0) rectangle (\a,\a);
+      \fill[black!20] ($(C)+(\ang:-6)+(\ang+90:\r)$) -- ($(C)+(\ang:6)+(\ang+90:\r)$)
+                      -- ($(C)+(\ang:6)+(\ang-90:\r)$) -- ($(C)+(\ang:-6)+(\ang-90:\r)$) -- cycle;
+      \foreach \s in {-0.55,-0.2,0.2,0.55}
+        \draw[thick] ($(C)+(\ang:-6)+(\ang+90:\s)$) -- ($(C)+(\ang:6)+(\ang+90:\s)$);
+    \end{scope}
+    \draw[thick] (0,0) rectangle (\a,\a);
+    % krawedzie walca i os
+    \draw[dashed] ($(C)+(\ang:-3.2)+(\ang+90:\r)$) -- ($(C)+(\ang:3.4)+(\ang+90:\r)$);
+    \draw[dashed] ($(C)+(\ang:-3.2)+(\ang-90:\r)$) -- ($(C)+(\ang:3.4)+(\ang-90:\r)$);
+    \draw[dash dot, -{Stealth}] ($(C)+(\ang:-3.2)$) -- ($(C)+(\ang:3.6)$) node[right, font=\footnotesize] {tor lotu};
+    % 2r
+    \draw[decorate, decoration={brace, amplitude=4pt}]
+      ($(C)+(\ang:-2.7)+(\ang-90:\r)$) -- node[left=5pt, font=\footnotesize] {$2r$} ($(C)+(\ang:-2.7)+(\ang+90:\r)$);
+    % opisy
+    \node[font=\footnotesize] at (1.0,0.45) {komórka};
+    \draw[-{Stealth}, thin] (3.3,3.55) node[above, font=\footnotesize] {$\Omega_{ov}$} -- (2.9,2.35);
+    \draw[-{Stealth}, thin] (5.0,0.6) node[below, font=\footnotesize, align=center] {odcinek toru\\jednego pola} -- (3.55,1.75);
+    \node[font=\footnotesize, align=center] at (2.0,-1.0) {(b) widok z boku: część wspólna\\walca pocisku i komórki};
+  \end{scope}
+\end{tikzpicture}
+\end{document}
