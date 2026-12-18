@@ -13,7 +13,6 @@
 #include "Misc/Paths.h"
 #include "../../Scenery/RealTarget.h"
 #include "../../Weapons/RealProjectile.h"
-#include "../../Weapons/ProjectileProfileDataAsset.h"
 #include "../../Math/RealMaterialDataAsset.h"
 #include "../../Math/RealSolver.h"
 #include "../../Math/Utils.h"
@@ -21,9 +20,7 @@
 namespace
 {
 	const TCHAR* MaterialsPath = TEXT("/Game/RealThesis/Materials/");
-	const TCHAR* ProfilesPath = TEXT("/Game/RealThesis/ProjectilesProperties/");
 	const TCHAR* CellMeshPath = TEXT("/Game/Assets/OneCmCube.OneCmCube");
-	const TCHAR* ProjectileClassPath = TEXT("/Game/RealThesis/Projectiles/BP_RealProjectile.BP_RealProjectile_C");
 
 	constexpr double StartDistanceCm = 20.0; // gap between the projectile and the front face at spawn
 	constexpr double StopSpeedMs = 1.0;      // below this speed the projectile counts as stopped
@@ -49,20 +46,14 @@ URealMaterialDataAsset* RealTestAssets::LoadMaterial(const FString& Name)
 	return LoadAsset<URealMaterialDataAsset>(MaterialsPath, Name);
 }
 
-UProjectileProfileDataAsset* RealTestAssets::LoadProfile(const FString& Name)
-{
-	return LoadAsset<UProjectileProfileDataAsset>(ProfilesPath, Name);
-}
-
 bool RealTestAssets::PreloadCommonAssets()
 {
 	const UStaticMesh* CellMesh = LoadObject<UStaticMesh>(nullptr, CellMeshPath);
-	const UClass* ProjectileClass = LoadClass<ARealProjectile>(nullptr, ProjectileClassPath);
 
 	// Finish everything these loads started, so nothing is loaded while a shot is simulated
 	FlushAsyncLoading();
 
-	return CellMesh && CellMesh->GetBodySetup() && ProjectileClass;
+	return CellMesh && CellMesh->GetBodySetup();
 }
 
 FRealTestWorld::FRealTestWorld(const double InTimeStep)
@@ -126,21 +117,19 @@ ARealTarget* FRealTestWorld::SpawnTarget(URealMaterialDataAsset* Material, const
 	return Target;
 }
 
-ARealProjectile* FRealTestWorld::SpawnProjectile(UProjectileProfileDataAsset* Profile, URealMaterialDataAsset* Material, const FVector& Location, const FVector& VelocityMs)
+ARealProjectile* FRealTestWorld::SpawnProjectile(const FRealProjectileShape& Shape, URealMaterialDataAsset* Material, const FVector& Location, const FVector& VelocityMs)
 {
-	if (!World || !Profile || !Material)
+	if (!World || !Material)
 		return nullptr;
 
-	UClass* ProjectileClass = LoadClass<ARealProjectile>(nullptr, ProjectileClassPath);
-	if (!ProjectileClass)
-		ProjectileClass = ARealProjectile::StaticClass();
+	UClass* ProjectileClass = ARealProjectile::StaticClass();
 
 	const FTransform SpawnTransform(VelocityMs.Rotation(), Location);
 	ARealProjectile* Projectile = World->SpawnActorDeferred<ARealProjectile>(ProjectileClass, SpawnTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Projectile)
 		return nullptr;
 
-	Projectile->SetProfile(Profile);
+	Projectile->SetProjectileProperties(Shape.EffectiveLength, Shape.Caliber, Shape.AerodynamicCoefficient);
 	Projectile->SetMaterial(Material);
 	Projectile->FinishSpawning(SpawnTransform);
 
@@ -186,17 +175,21 @@ FRealShotResult SimulateRealShot(const FRealShotSetup& Setup)
 	FProjectileTracker Tracker;
 
 	// Everything is loaded before the world exists, so nothing is loaded while a shot is simulated
-	UProjectileProfileDataAsset* Profile = Setup.Profile ? Setup.Profile : RealTestAssets::LoadProfile(Setup.ProfileName);
 	URealMaterialDataAsset* ProjectileMaterial = Setup.ProjectileMaterial ? Setup.ProjectileMaterial : RealTestAssets::LoadMaterial(Setup.ProjectileMaterialName);
 	URealMaterialDataAsset* TargetMaterial = Setup.TargetMaterial ? Setup.TargetMaterial : RealTestAssets::LoadMaterial(Setup.TargetMaterialName);
 	if (!RealTestAssets::PreloadCommonAssets())
 	{
-		Result.FailureReason = TEXT("cell mesh (with collision) or BP_RealProjectile could not be loaded");
+		Result.FailureReason = TEXT("cell mesh (with collision) could not be loaded");
 		return Result;
 	}
-	if (!Profile || !ProjectileMaterial || !TargetMaterial)
+	if (!ProjectileMaterial || !TargetMaterial)
 	{
-		Result.FailureReason = TEXT("profile or material could not be loaded");
+		Result.FailureReason = TEXT("material could not be loaded");
+		return Result;
+	}
+	if (Setup.Shape.EffectiveLength <= 0.0 || Setup.Shape.Caliber <= 0.0)
+	{
+		Result.FailureReason = TEXT("projectile shape is not set");
 		return Result;
 	}
 
@@ -220,7 +213,7 @@ FRealShotResult SimulateRealShot(const FRealShotSetup& Setup)
 	// Cells are 1 cm cubes centered at whole-cm offsets, so the faces are at +-Dimensions.X / 2
 	const double FrontX = -0.5 * Dimensions.X;
 	const double BackX = 0.5 * Dimensions.X;
-	const double RadiusM = 0.5 * Profile->Caliber;
+	const double RadiusM = 0.5 * Setup.Shape.Caliber;
 	const double RadiusCm = RadiusM * 1e2;
 
 	// Aimed at the center of the front face
@@ -228,7 +221,7 @@ FRealShotResult SimulateRealShot(const FRealShotSetup& Setup)
 	const FVector Direction(FMath::Cos(AngleRad), 0.0, -FMath::Sin(AngleRad));
 	const FVector Start = FVector(FrontX, 0.0, 0.0) - Direction * (StartDistanceCm + RadiusCm);
 
-	ARealProjectile* Projectile = TestWorld.SpawnProjectile(Profile, ProjectileMaterial, Start, Direction * Setup.SpeedMs);
+	ARealProjectile* Projectile = TestWorld.SpawnProjectile(Setup.Shape, ProjectileMaterial, Start, Direction * Setup.SpeedMs);
 	if (!Projectile)
 		return Result;
 

@@ -1,7 +1,7 @@
 // Helpers for functional tests of the Real ballistics system.
 // A standalone game world (no map, no rendering) is ticked manually with a fixed time step,
 // so every shot is repeatable and does not depend on the frame rate.
-// Projectiles and materials come from Content, so the tests use the same data as the game.
+// Materials come from Content, so the tests use the same data as the game; projectile shapes are set in code.
 
 #pragma once
 
@@ -13,17 +13,29 @@ class UWorld;
 class ARealTarget;
 class ARealProjectile;
 class URealMaterialDataAsset;
-class UProjectileProfileDataAsset;
+
+// Projectile shape set on ARealProjectile (SI units)
+struct FRealProjectileShape
+{
+	double EffectiveLength = 0.0; // m
+	double Caliber = 0.0;         // m
+	double AerodynamicCoefficient = 0.0;
+};
+
+// Shapes of the game's ammunition presets
+namespace RealTestProjectiles
+{
+	inline const FRealProjectileShape Nato762x51{ 0.0184, 0.00762, 0.3 };
+	inline const FRealProjectileShape Bmg50AP{ 0.06, 0.0127, 0.35 };
+	inline const FRealProjectileShape Luger9mm{ 0.0111, 0.009, 0.25 };
+}
 
 namespace RealTestAssets
 {
 	// Name of the asset only, e.g. "DA_SoftSteel"
 	URealMaterialDataAsset* LoadMaterial(const FString& Name);
 
-	// Name of the asset only, e.g. "DA_762x51_NATO"
-	UProjectileProfileDataAsset* LoadProfile(const FString& Name);
-
-	// Cell mesh of the target and BP_RealProjectile, loaded before any test world exists
+	// Cell mesh of the target, loaded before any test world exists
 	bool PreloadCommonAssets();
 }
 
@@ -43,8 +55,8 @@ public:
 	// Target made of 1 cm cells, centered at Location, not rotated
 	ARealTarget* SpawnTarget(URealMaterialDataAsset* Material, const FIntVector& Dimensions, const FVector& Location);
 
-	// BP_RealProjectile with the given profile and material, VelocityMs in m/s
-	ARealProjectile* SpawnProjectile(UProjectileProfileDataAsset* Profile, URealMaterialDataAsset* Material, const FVector& Location, const FVector& VelocityMs);
+	// ARealProjectile with the given shape and material, VelocityMs in m/s
+	ARealProjectile* SpawnProjectile(const FRealProjectileShape& Shape, URealMaterialDataAsset* Material, const FVector& Location, const FVector& VelocityMs);
 
 	// Advances the world by the given number of time steps
 	void Step(int32 Count = 1);
@@ -58,11 +70,11 @@ private:
 struct FRealShotSetup
 {
 	FString ProfileName;
+	FRealProjectileShape Shape;
 	FString ProjectileMaterialName;
 	FString TargetMaterialName;
 
 	// Optional objects created in code (e.g. materials from a paper); when set, used instead of the names above
-	UProjectileProfileDataAsset* Profile = nullptr;
 	URealMaterialDataAsset* ProjectileMaterial = nullptr;
 	URealMaterialDataAsset* TargetMaterial = nullptr;
 

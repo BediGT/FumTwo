@@ -3,12 +3,25 @@
 
 #include "RealProjectile.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Components/LineBatchComponent.h"
 #include "../Math/Utils.h"
 #include "../Math/RealSolver.h"
 #include "../Scenery/RealTargetInterface.h"
 #include "Damageable.h"
 
 bool ARealProjectile::bDrawLine = false;
+
+namespace
+{
+	bool IsInsideActorBox(const AActor* Actor, const FVector& WorldLocation)
+	{
+		if (!Actor)
+			return false;
+		
+		const FBox LocalBox = Actor->CalculateComponentsBoundingBoxInLocalSpace();
+		return LocalBox.IsInside(Actor->GetActorTransform().InverseTransformPosition(WorldLocation));
+	}
+}
 
 ARealProjectile::ARealProjectile()
 {
@@ -22,11 +35,8 @@ void ARealProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	if (Profile)
-	{
-		Length = Profile->EffectiveLength;
-		SetCollisionRadius(Profile->Caliber * 0.5 * 1e2); // m -> cm
-	}
+	Length = EffectiveLength;
+	SetCollisionRadius(Caliber * 0.5 * 1e2); // m -> cm
 	
 	LastPosition = GetActorLocation();
 }
@@ -74,14 +84,14 @@ void ARealProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ARealProjectile::UpdateProjectile(float DeltaTime)
 {
-	if (!Profile || !Material || !ProjectileMovement)
+	if (!Material || !ProjectileMovement)
 		return;
 	
 	const double Mass = GetMass();
 	if (Mass <= 0.0)
 		return;
 	
-	ProjectileMovement->Velocity += Math::CalcDragAccelerationCm(GetProjVelocity(), Profile->AerodynamicCoefficient, Profile->CrossArea, Mass) * DeltaTime;
+	ProjectileMovement->Velocity += Math::CalcDragAccelerationCm(GetProjVelocity(), AerodynamicCoefficient, GetCrossArea(), Mass) * DeltaTime;
 	
 	CsvData += FString::Printf(TEXT("%.2f;%.2f;%.2f;%.2f\n"),
 		ProjectileMovement->Velocity.Size(),
@@ -93,135 +103,174 @@ void ARealProjectile::UpdateProjectile(float DeltaTime)
 
 void ARealProjectile::ResolveOverlaps()
 {
-	if ((OverlapResults.IsEmpty() && DamageableOverlaps.IsEmpty()) || !ProjectileMovement)
+	if (InsideTarget.IsValid() && !IsInsideActorBox(InsideTarget.Get(), GetActorLocation()))
+		InsideTarget.Reset();
+	
+	if (OverlapResults.IsEmpty() && DamageableOverlaps.IsEmpty())
 		return;
 	
+	if (!ProjectileMovement || !Material)
+	{
+		OverlapResults.Empty();
+		DamageableOverlaps.Empty();
+		return;
+	}
+	
 	const FVector ProjLocation = GetActorLocation();
-	const FVector ProjDir = ProjectileMovement->Velocity.GetSafeNormal();
+	FVector Velocity = ProjectileMovement->Velocity;
+	const FVector ProjDir = Velocity.GetSafeNormal();
 	const auto DistanceAlongPath = [&](const FHitResult& Hit)
 	{
 		return FVector::DotProduct(Hit.ImpactPoint - ProjLocation, ProjDir);
 	};
 	
-	double ClosestTargetDistance = TNumericLimits<double>::Max();
-	for (const auto& [Target, Hit] : OverlapResults)
+	struct FPathHit
 	{
-		if (Target.IsValid())
-			ClosestTargetDistance = FMath::Min(ClosestTargetDistance, DistanceAlongPath(Hit));
-	}
+		double Distance;
+		int32 TargetIndex;
+		int32 DamageableIndex;
+	};
 	
-	TMap<AActor*, TPair<double, FName>> HitsBeforeTarget;
-	for (const auto& [Actor, Hit] : DamageableOverlaps)
+	TArray<FPathHit> PathHits;
+	for (int32 i = 0; i < OverlapResults.Num(); ++i)
 	{
-		if (!Actor.IsValid() || DamagedActors.Contains(Actor))
-			continue;
+		if (OverlapResults[i].Key.IsValid())
+			PathHits.Add({ DistanceAlongPath(OverlapResults[i].Value), i, INDEX_NONE });
+	}
+	for (int32 i = 0; i < DamageableOverlaps.Num(); ++i)
+	{
+		if (DamageableOverlaps[i].Key.IsValid())
+			PathHits.Add({ DistanceAlongPath(DamageableOverlaps[i].Value), INDEX_NONE, i });
+	}
+	PathHits.StableSort([](const FPathHit& A, const FPathHit& B)
+	{
+		return A.Distance < B.Distance;
+	});
+	
+	double KineticEnergy = Math::CalcKinEnergyFromVelocityCm(GetMass(), Velocity);
+	AActor* LastTargetActor = nullptr;
+	TSet<const AActor*> EnteredTargets;
+	bool bStopped = false;
+	bool bRicochet = false;
+	FVector NewLocation = ProjLocation;
+	
+	int32 HitIndex = 0;
+	while (HitIndex < PathHits.Num())
+	{
+		const FPathHit& PathHit = PathHits[HitIndex];
 		
-		const double Distance = DistanceAlongPath(Hit);
-		if (Distance >= ClosestTargetDistance)
-			continue;
-		
-		const TPair<double, FName>* Existing = HitsBeforeTarget.Find(Actor.Get());
-		if (!Existing || Distance < Existing->Key)
-			HitsBeforeTarget.Add(Actor.Get(), { Distance, Hit.BoneName });
-	}
-	
-	DamageableOverlaps.Empty();
-	
-	for (const auto& [Actor, DistanceAndBone] : HitsBeforeTarget)
-	{
-		if (DamageActor(Actor, DistanceAndBone.Value))
-			DamagedActors.Add(Actor);
-	}
-	
-	UpdatePenetrationPotential();
-}
-
-void ARealProjectile::UpdatePenetrationPotential()
-{
-	if (OverlapResults.IsEmpty() || !ProjectileMovement || !Profile || !Material)
-		return;
-	
-	const FVector ProjLocation = GetActorLocation();
-	const FVector Velocity = ProjectileMovement->Velocity;
-	const FVector ProjDir = Velocity.GetSafeNormal();
-	
-	auto ClosestPair = OverlapResults[0];
-	double MinDistance = FVector::DotProduct(ClosestPair.Value.ImpactPoint - ProjLocation, ProjDir);
-	for (const auto& Pair : OverlapResults)
-	{
-		const double Distance = FVector::DotProduct(Pair.Value.ImpactPoint - ProjLocation, ProjDir);
-		if (Distance >= MinDistance)
-			continue;
-		
-		MinDistance = Distance;
-		ClosestPair = Pair;
-	}
-	
-	if (!ClosestPair.Key.IsValid())
-	{
-		OverlapResults.Empty();
-		return;
-	}
-
-	const double SpeedSqM2 = Velocity.SquaredLength() * 1e-4;
-	const bool bIsRigid = FRealSolver::IsRigid(Material->YieldStrength, FMath::Sqrt(SpeedSqM2), ClosestPair.Key.Get());
-
-	double RicochetResistance = ClosestPair.Key->GetRigidResistance();
-	double PenetrationSpeed = 0.0;
-
-	if (!bIsRigid)
-	{
-		RicochetResistance = ClosestPair.Key->GetDeformableResistance();
-		PenetrationSpeed = FRealSolver::CalcPenetrationSpeed(
-			FMath::Sqrt(SpeedSqM2),
-			Material->Density,
-			Material->YieldStrength,
-			ClosestPair.Key->GetDensity(),
-			RicochetResistance
-		);
-	}
-
-	if (FRealSolver::IsRicochetPossible(ClosestPair.Value.ImpactNormal, ProjDir, Material->Density, SpeedSqM2, RicochetResistance, PenetrationSpeed))
-	{
-		const FVector ImpactNormal = ClosestPair.Value.ImpactNormal.GetSafeNormal();
-		ProjectileMovement->Velocity = FRealSolver::CalcRicochetVelocity(Velocity, ImpactNormal, Material->YieldStrength, Material->Density, Material->YoungModulus);
-
-		SetActorLocation(ClosestPair.Value.Location + Math::InstanceSize * 1e2 * ImpactNormal);
-	}
-	else
-	{
-		OverlapResults.Sort([&](const auto& A, const auto& B)
+		if (PathHit.DamageableIndex != INDEX_NONE)
 		{
-			const double DistA = FVector::DotProduct(A.Value.ImpactPoint - ProjLocation, ProjDir);
-			const double DistB = FVector::DotProduct(B.Value.ImpactPoint - ProjLocation, ProjDir);
+			const TWeakObjectPtr<AActor> Actor = DamageableOverlaps[PathHit.DamageableIndex].Key;
+			const FName BoneName = DamageableOverlaps[PathHit.DamageableIndex].Value.BoneName;
+			if (Actor.IsValid() && !DamagedActors.Contains(Actor) && DamageActor(Actor.Get(), BoneName))
+				DamagedActors.Add(Actor);
 			
-			return DistA < DistB;
-		});
-
-		const double KineticEnergy = Math::CalcKinEnergyFromVelocityCm(GetMass(), Velocity);
+			++HitIndex;
+			continue;
+		}
+		
+		const TWeakInterfacePtr<IRealTargetInterface> Target = OverlapResults[PathHit.TargetIndex].Key;
+		const UObject* TargetObject = Target.GetObject();
+		
+		TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>> TargetCells;
+		while (HitIndex < PathHits.Num()
+			&& PathHits[HitIndex].TargetIndex != INDEX_NONE
+			&& OverlapResults[PathHits[HitIndex].TargetIndex].Key.GetObject() == TargetObject)
+		{
+			TargetCells.Add(OverlapResults[PathHits[HitIndex].TargetIndex]);
+			++HitIndex;
+		}
+		
+		if (!Target.IsValid())
+			continue;
+		
+		AActor* TargetActor = Cast<AActor>(Target.GetObject());
+		LastTargetActor = TargetActor;
+		
+		bool bAlreadyEntered = false;
+		EnteredTargets.Add(TargetActor, &bAlreadyEntered);
+		
+		const FHitResult& EntryHit = TargetCells[0].Value;
+		if (!bAlreadyEntered && TargetActor != InsideTarget.Get() && IsRicochet(Target.Get(), EntryHit.ImpactNormal, Velocity))
+		{
+			const FVector ImpactNormal = EntryHit.ImpactNormal.GetSafeNormal();
+			Velocity = FRealSolver::CalcRicochetVelocity(Velocity, ImpactNormal, Material->YieldStrength, Material->Density, Material->YoungModulus);
+			NewLocation = EntryHit.Location + Math::InstanceSize * 1e2 * ImpactNormal;
+			bRicochet = true;
+			break;
+		}
 		
 		FProjectileArgs ProjArgs
 		{
 			.Length = Length,
-			.Radius = 0.5 * Profile->Caliber,
+			.Radius = 0.5 * Caliber,
 			.KineticEnergy = KineticEnergy,
 			.Density = Material->Density,
 			.YieldStrength = Material->YieldStrength,
 			.Speed = Velocity.Length() * 1e-2,
-			.Location = GetActorLocation(),
+			.Location = ProjLocation,
 			.Direction = ProjDir
 		};
-		const auto [NewKineticEnergy, NewLength, NewLocation] = FRealSolver::Solve(ProjArgs, OverlapResults);
+		const auto [NewKineticEnergy, NewLength, StopLocation] = FRealSolver::Solve(ProjArgs, TargetCells);
 		Length = NewLength;
-		SetActorLocation(NewLocation);
-		const double NewSpeed = Math::CalcSpeedFromKinEnergy(GetMass(), NewKineticEnergy);
-		ProjectileMovement->Velocity = ProjDir * NewSpeed * 1e2;
+		KineticEnergy = NewKineticEnergy;
+		
+		if (KineticEnergy < UE_DOUBLE_KINDA_SMALL_NUMBER || Length < UE_DOUBLE_KINDA_SMALL_NUMBER)
+		{
+			NewLocation = StopLocation;
+			bStopped = true;
+			break;
+		}
+		
+		Velocity = ProjDir * Math::CalcSpeedFromKinEnergy(GetMass(), KineticEnergy) * 1e2;
 	}
 	
 	OverlapResults.Empty();
+	DamageableOverlaps.Empty();
 	
-	if (ProjectileMovement->Velocity.SquaredLength() <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+	if (bStopped)
+	{
+		ProjectileMovement->Velocity = FVector::ZeroVector;
+		SetActorLocation(NewLocation);
 		Destroy();
+		return;
+	}
+	
+	ProjectileMovement->Velocity = Velocity;
+	
+	if (bRicochet)
+	{
+		SetActorLocation(NewLocation);
+		InsideTarget.Reset();
+		return;
+	}
+	
+	if (IsInsideActorBox(LastTargetActor, ProjLocation))
+		InsideTarget = LastTargetActor;
+	
+	if (Velocity.SquaredLength() <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+		Destroy();
+}
+
+bool ARealProjectile::IsRicochet(IRealTargetInterface* Target, const FVector& ImpactNormal, const FVector& Velocity) const
+{
+	if (!Target || !Material)
+		return false;
+	
+	const double SpeedSqM2 = Velocity.SquaredLength() * 1e-4;
+	const double SpeedMs = FMath::Sqrt(SpeedSqM2);
+	
+	double Resistance = Target->GetRigidResistance();
+	double PenetrationSpeed = 0.0;
+	
+	if (!FRealSolver::IsRigid(Material->YieldStrength, SpeedMs, Target))
+	{
+		Resistance = Target->GetDeformableResistance();
+		PenetrationSpeed = FRealSolver::CalcPenetrationSpeed(SpeedMs, Material->Density, Material->YieldStrength, Target->GetDensity(), Resistance);
+	}
+	
+	return FRealSolver::IsRicochetPossible(ImpactNormal, Velocity.GetSafeNormal(), Material->Density, SpeedSqM2, Resistance, PenetrationSpeed);
 }
 
 void ARealProjectile::DrawPath()
@@ -230,22 +279,26 @@ void ARealProjectile::DrawPath()
 		return;
 	
 	const FVector CurrentPosition = GetActorLocation();
-	DrawDebugSphere(GetWorld(), CurrentPosition, 1.f, 1, FColor::Red, false, 20.f, 0, 1.f);
-	DrawDebugLine(GetWorld(), LastPosition, CurrentPosition, FColor::Green, false, 20.f, 0, 0.5f);
+	const UWorld* World = GetWorld();
+	if (ULineBatchComponent* LineBatcher = World ? World->PersistentLineBatcher.Get() : nullptr)
+	{
+		LineBatcher->DrawSphere(CurrentPosition, 1.f, 4, FLinearColor::Red, 20.f, SDPG_World, 1.f);
+		LineBatcher->DrawLine(LastPosition, CurrentPosition, FLinearColor::Green, SDPG_World, 0.5f, 20.f);
+	}
 	LastPosition = CurrentPosition;
 }
 
 double ARealProjectile::GetMass() const
 {
-	if (!Profile || !Material)
+	if (!Material)
 		return 0.0;
 	
-	return Length * Profile->CrossArea * Material->Density;
+	return Length * GetCrossArea() * Material->Density;
 }
 
-const UProjectileProfileDataAsset* ARealProjectile::GetProfile() const
+double ARealProjectile::GetCrossArea() const
 {
-	return Profile;
+	return DOUBLE_PI * FMath::Square(0.5 * Caliber);
 }
 
 const URealMaterialDataAsset* ARealProjectile::GetMaterial() const
@@ -273,9 +326,11 @@ FVector ARealProjectile::GetLocation() const
 	return GetActorLocation();
 }
 
-void ARealProjectile::SetProfile(UProjectileProfileDataAsset* NewProfile)
+void ARealProjectile::SetProjectileProperties(const double NewEffectiveLength, const double NewCaliber, const double NewAerodynamicCoefficient)
 {
-	Profile = NewProfile;
+	EffectiveLength = NewEffectiveLength;
+	Caliber = NewCaliber;
+	AerodynamicCoefficient = NewAerodynamicCoefficient;
 }
 
 void ARealProjectile::SetMaterial(URealMaterialDataAsset* NewMaterial)

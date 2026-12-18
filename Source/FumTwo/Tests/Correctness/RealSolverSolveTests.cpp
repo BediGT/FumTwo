@@ -7,7 +7,7 @@
 #include "../../Math/Utils.h"
 #include "../../Math/RealMaterialDataAsset.h"
 #include "../../Scenery/RealTargetInterface.h"
-#include "../Mocks/MockRealTarget.h"
+#include "../Shared/MockRealTarget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 

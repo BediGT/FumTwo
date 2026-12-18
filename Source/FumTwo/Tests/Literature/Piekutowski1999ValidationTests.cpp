@@ -9,7 +9,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Piekutowski1999Data.h"
-#include "../FunctionalTests/RealTestWorld.h"
+#include "../Shared/RealTestWorld.h"
 #include "../../Math/RealSolver.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -72,13 +72,12 @@ bool FRealValidationPiekutowski1999Depth::RunTest(const FString& Parameters)
 		for (const Piekutowski1999::FShot& Shot : Series.RigidShots)
 		{
 			const double EffectiveLength = Piekutowski1999::CalcEffectiveLength(Shot.MassG, Series.Density);
-			const TStrongObjectPtr<UProjectileProfileDataAsset> RodProfile = Piekutowski1999::MakeRodProfile(EffectiveLength);
 
 			FRealShotSetup Setup;
 			Setup.ProfileName = FString::Printf(TEXT("Rod_Leff%.1fmm"), EffectiveLength * 1e3);
 			Setup.ProjectileMaterialName = Series.Name;
 			Setup.TargetMaterialName = TEXT("Al6061-T6511");
-			Setup.Profile = RodProfile.Get();
+			Setup.Shape = Piekutowski1999::MakeRodShape(EffectiveLength);
 			Setup.ProjectileMaterial = RodMaterial.Get();
 			Setup.TargetMaterial = TargetMaterial.Get();
 			Setup.TargetDimensions = { 60, 4, 4 }; // 60 cm is deeper than the deepest shot (46 cm)

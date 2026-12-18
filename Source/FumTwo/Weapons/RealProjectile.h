@@ -10,7 +10,6 @@
 class IRealTargetInterface;
 class UProjectileMovementComponent;
 class UStaticMeshComponent;
-class UProjectileProfileDataAsset;
 
 UCLASS()
 class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInterface
@@ -18,7 +17,13 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
-	TObjectPtr<UProjectileProfileDataAsset> Profile{};
+	double EffectiveLength = 0.0184;
+	
+	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
+	double Caliber = 0.00762;
+	
+	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
+	double AerodynamicCoefficient = 0.3;
 	
 	UPROPERTY(EditAnywhere, Category = "Projectile Properties")
 	TObjectPtr<URealMaterialDataAsset> Material{};
@@ -29,6 +34,7 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	
 	TArray<TPair<TWeakObjectPtr<AActor>, FHitResult>> DamageableOverlaps{};
 	TSet<TWeakObjectPtr<AActor>> DamagedActors{};
+	TWeakObjectPtr<AActor> InsideTarget{};
 
 	FVector LastPosition{};
 	FString CsvData{};
@@ -55,7 +61,6 @@ public:
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	virtual const UProjectileProfileDataAsset* GetProfile() const override;
 	virtual const URealMaterialDataAsset* GetMaterial() const override;
 	virtual const FVector GetProjVelocity() const override;
 	virtual void SetVelocity(const FVector& NewVelocity) const override;
@@ -63,14 +68,15 @@ public:
 	virtual FVector GetLocation() const override;
 
 	// Setup (call before BeginPlay, e.g. between SpawnActorDeferred and FinishSpawning)
-	void SetProfile(UProjectileProfileDataAsset* NewProfile);
+	void SetProjectileProperties(double NewEffectiveLength, double NewCaliber, double NewAerodynamicCoefficient);
 	void SetMaterial(URealMaterialDataAsset* NewMaterial);
 	
 private:
 	void UpdateProjectile(float DeltaTime);
 	void ResolveOverlaps();
-	void UpdatePenetrationPotential();
+	bool IsRicochet(IRealTargetInterface* Target, const FVector& ImpactNormal, const FVector& Velocity) const;
 	void DrawPath();
 	double GetMass() const;
+	double GetCrossArea() const;
 	
 };

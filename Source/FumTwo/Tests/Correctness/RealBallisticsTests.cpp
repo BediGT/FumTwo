@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
-#include "RealTestWorld.h"
+#include "../Shared/RealTestWorld.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,7 +13,8 @@
 namespace RealBallisticsTests
 {
 	FRealShotSetup MakeSetup(
-		const TCHAR* Profile,
+		const TCHAR* ProfileName,
+		const FRealProjectileShape& Shape,
 		const TCHAR* ProjectileMaterial,
 		const TCHAR* TargetMaterial,
 		const FIntVector& TargetDimensions,
@@ -22,7 +23,8 @@ namespace RealBallisticsTests
 		const double TimeStep = 1.0 / 60.0)
 	{
 		FRealShotSetup Setup;
-		Setup.ProfileName = Profile;
+		Setup.ProfileName = ProfileName;
+		Setup.Shape = Shape;
 		Setup.ProjectileMaterialName = ProjectileMaterial;
 		Setup.TargetMaterialName = TargetMaterial;
 		Setup.TargetDimensions = TargetDimensions;
@@ -50,7 +52,7 @@ namespace RealBallisticsTests
 	// 7.62x51 with lead core into thick soft steel: has to stop inside
 	FRealShotSetup ThickSteelShot(const double TimeStep = 1.0 / 60.0)
 	{
-		return MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Lead"), TEXT("DA_SoftSteel"), { 30, 20, 20 }, 840.0, 0.0, TimeStep);
+		return MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Lead"), TEXT("DA_SoftSteel_ASTM_A36"), { 30, 20, 20 }, 840.0, 0.0, TimeStep);
 	}
 }
 
@@ -85,7 +87,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalPerforationThinPlate,
 bool FRealFunctionalPerforationThinPlate::RunTest(const FString& Parameters)
 {
 	using namespace RealBallisticsTests;
-	const FRealShotSetup Setup = MakeSetup(TEXT("DA_50_BMG_AP"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 1, 20, 20 }, 880.0);
+	const FRealShotSetup Setup = MakeSetup(TEXT("DA_50_BMG_AP"), RealTestProjectiles::Bmg50AP, TEXT("DA_Tungsten_WHA"), TEXT("DA_Aluminium_6061-T6"), { 1, 20, 20 }, 880.0);
 	FRealShotResult Result;
 	if (!RunShot(*this, TEXT("ThinPlate"), Setup, Result))
 		return false;
@@ -106,7 +108,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRealFunctionalRicochetGrazingAngle,
 bool FRealFunctionalRicochetGrazingAngle::RunTest(const FString& Parameters)
 {
 	using namespace RealBallisticsTests;
-	const FRealShotSetup Setup = MakeSetup(TEXT("DA_9mm_Luger"), TEXT("DA_Lead"), TEXT("DA_HardSteel"), { 5, 40, 40 }, 360.0, 75.0);
+	const FRealShotSetup Setup = MakeSetup(TEXT("DA_9mm_Luger"), RealTestProjectiles::Luger9mm, TEXT("DA_Lead"), TEXT("DA_HardSteel_Armox_500T"), { 5, 40, 40 }, 360.0, 75.0);
 	FRealShotResult Result;
 	if (!RunShot(*this, TEXT("GrazingRicochet"), Setup, Result))
 		return false;
@@ -127,8 +129,8 @@ bool FRealFunctionalHarderCoreGoesDeeper::RunTest(const FString& Parameters)
 {
 	using namespace RealBallisticsTests;
 	FRealShotResult Lead, Tungsten;
-	if (!RunShot(*this, TEXT("CoreLead"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Lead"), TEXT("DA_SoftSteel"), { 30, 20, 20 }, 840.0), Lead) ||
-		!RunShot(*this, TEXT("CoreTungsten"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_SoftSteel"), { 30, 20, 20 }, 840.0), Tungsten))
+	if (!RunShot(*this, TEXT("CoreLead"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Lead"), TEXT("DA_SoftSteel_ASTM_A36"), { 30, 20, 20 }, 840.0), Lead) ||
+		!RunShot(*this, TEXT("CoreTungsten"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Tungsten_WHA"), TEXT("DA_SoftSteel_ASTM_A36"), { 30, 20, 20 }, 840.0), Tungsten))
 		return false;
 
 	TestTrue(TEXT("Tungsten core goes deeper than lead core"), Tungsten.DepthCm > Lead.DepthCm);
@@ -142,8 +144,8 @@ bool FRealFunctionalFasterGoesDeeper::RunTest(const FString& Parameters)
 {
 	using namespace RealBallisticsTests;
 	FRealShotResult Slow, Fast;
-	if (!RunShot(*this, TEXT("Speed500"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 500.0), Slow) ||
-		!RunShot(*this, TEXT("Speed800"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 800.0), Fast))
+	if (!RunShot(*this, TEXT("Speed500"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Tungsten_WHA"), TEXT("DA_Aluminium_6061-T6"), { 40, 20, 20 }, 500.0), Slow) ||
+		!RunShot(*this, TEXT("Speed800"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Tungsten_WHA"), TEXT("DA_Aluminium_6061-T6"), { 40, 20, 20 }, 800.0), Fast))
 		return false;
 
 	TestTrue(TEXT("Both stop inside"), Slow.bStoppedInside && Fast.bStoppedInside);
@@ -179,8 +181,8 @@ bool FRealFunctionalTimeStepSensitivity::RunTest(const FString& Parameters)
 	using namespace RealBallisticsTests;
 	// Game-like step (60 FPS) against a 10x smaller step; the difference is reported, the limit is only a sanity check
 	FRealShotResult Game, Fine;
-	if (!RunShot(*this, TEXT("TimeStep60"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 800.0, 0.0, 1.0 / 60.0), Game) ||
-		!RunShot(*this, TEXT("TimeStep600"), MakeSetup(TEXT("DA_762x51_NATO"), TEXT("DA_Tungsten"), TEXT("DA_Aluminium"), { 40, 20, 20 }, 800.0, 0.0, 1.0 / 600.0), Fine))
+	if (!RunShot(*this, TEXT("TimeStep60"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Tungsten_WHA"), TEXT("DA_Aluminium_6061-T6"), { 40, 20, 20 }, 800.0, 0.0, 1.0 / 60.0), Game) ||
+		!RunShot(*this, TEXT("TimeStep600"), MakeSetup(TEXT("DA_762x51_NATO"), RealTestProjectiles::Nato762x51, TEXT("DA_Tungsten_WHA"), TEXT("DA_Aluminium_6061-T6"), { 40, 20, 20 }, 800.0, 0.0, 1.0 / 600.0), Fine))
 		return false;
 
 	TestTrue(TEXT("Both stop inside"), Game.bStoppedInside && Fine.bStoppedInside);

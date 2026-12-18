@@ -5,7 +5,6 @@
 
 class IRealProjectileInterface;
 class IRealTargetInterface;
-class UProjectileProfileDataAsset;
 class URealMaterialDataAsset;
 
 struct FParametersAT

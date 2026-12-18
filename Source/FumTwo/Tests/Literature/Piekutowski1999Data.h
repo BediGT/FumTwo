@@ -23,7 +23,7 @@
 
 #include "UObject/StrongObjectPtr.h"
 #include "../../Math/RealMaterialDataAsset.h"
-#include "../../Weapons/ProjectileProfileDataAsset.h"
+#include "../Shared/RealTestWorld.h"
 
 namespace Piekutowski1999
 {
@@ -170,14 +170,10 @@ namespace Piekutowski1999
 		return MakeMaterial(TargetYieldStrength, TargetYoungModulus, TargetDensity);
 	}
 
-	inline TStrongObjectPtr<UProjectileProfileDataAsset> MakeRodProfile(const double EffectiveLength)
+	inline FRealProjectileShape MakeRodShape(const double EffectiveLength)
 	{
-		TStrongObjectPtr<UProjectileProfileDataAsset> Profile(NewObject<UProjectileProfileDataAsset>());
-		Profile->EffectiveLength = EffectiveLength;
-		Profile->Caliber = RodDiameter;
-		Profile->AerodynamicCoefficient = 0.0; // laboratory shots from a short distance, no drag
-		Profile->CrossArea = DOUBLE_PI * FMath::Square(0.5 * RodDiameter);
-		return Profile;
+		// laboratory shots from a short distance, no drag
+		return { EffectiveLength, RodDiameter, 0.0 };
 	}
 }
 
