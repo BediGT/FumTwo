@@ -56,6 +56,9 @@ void APlayerCharacter::BeginPlay()
 		Capsule->OnComponentBeginOverlap.AddDynamic(this, &APlayerCharacter::OnBeginOverlap);
 		Capsule->OnComponentEndOverlap.AddDynamic(this, &APlayerCharacter::OnEndOverlap);
 	}
+
+	if (const auto MainController = Cast<IMainController>(GetController()))
+		MainController->OnPawnReady(this);
 }
 
 void APlayerCharacter::UpdateNearestInteractable()

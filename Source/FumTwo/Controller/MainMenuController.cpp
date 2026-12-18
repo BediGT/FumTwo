@@ -10,7 +10,7 @@ namespace
 
 	void ApplyDefaultGraphicsSettings()
 	{
-		if (GIsEditor)
+		if (FPlatformProcess::IsFirstInstance())
 			return;
 
 		UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
