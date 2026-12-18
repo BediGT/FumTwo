@@ -10,6 +10,8 @@
 #include "../Widgets/PauseMenuWidget.h"
 #include "../Components/WeaponManagerComponent.h"
 #include "../Grenades/GrenadeComponent.h"
+#include "../Equipment/EquipmentComponent.h"
+#include "../Weapons/Weapon.h"
 #include "../Player/PlayerCharacter.h"
 #include "../GameSettings/SettingsSubsystem.h"
 
@@ -113,7 +115,7 @@ void AMainPlayerController::UnbindWeaponManagerFromHUD(UWeaponManagerComponent* 
 
 void AMainPlayerController::SetupPawn(APawn* NewPawn)
 {
-	if (!NewPawn)
+	if (!NewPawn || !HUD)
 		return;
 	
 	if (const auto WeaponManager = NewPawn->FindComponentByClass<UWeaponManagerComponent>())
@@ -127,6 +129,42 @@ void AMainPlayerController::SetupPawn(APawn* NewPawn)
 		PlayerCharacter->OnInteractableChangedDelegate.BindUObject(HUD, &UPlayerHUD::UpdateInteractionMessage);
 		PlayerCharacter->OnEquipmentChangedDelegate.BindUObject(HUD, &UPlayerHUD::UpdateEquipmentIcon);
 	}
+
+	RefreshHUD(NewPawn);
+}
+
+void AMainPlayerController::RefreshHUD(APawn* NewPawn)
+{
+	if (!NewPawn || !HUD)
+		return;
+
+	if (const auto WeaponManager = NewPawn->FindComponentByClass<UWeaponManagerComponent>())
+	{
+		if (const AWeapon* CurrentWeapon = WeaponManager->GetCurrentWeapon())
+		{
+			HUD->UpdateCurrentWeapon(
+				CurrentWeapon->GetMagAtTheMoment(),
+				CurrentWeapon->GetAmmoAtTheMoment(),
+				CurrentWeapon->GetWeaponTypeFString(),
+				CurrentWeapon->GetReticle()
+			);
+		}
+
+		if (const AWeapon* OtherWeapon = WeaponManager->GetOtherWeapon())
+			HUD->UpdateOtherWeapon(OtherWeapon->GetWeaponTypeFString());
+	}
+
+	if (const auto GrenadesComponent = NewPawn->FindComponentByClass<UGrenadesComponent>())
+		HUD->UpdateGrenades(GrenadesComponent->GetGrenades());
+
+	if (const auto EquipmentComponent = NewPawn->FindComponentByClass<UEquipmentComponent>())
+		HUD->UpdateEquipmentIcon(EquipmentComponent->GetIcon());
+}
+
+void AMainPlayerController::OnPawnReady(APawn* ReadyPawn)
+{
+	if (ReadyPawn && ReadyPawn == GetPawn())
+		SetupPawn(ReadyPawn);
 }
 
 void AMainPlayerController::LeavePawn(APawn* PossessedPawn)
