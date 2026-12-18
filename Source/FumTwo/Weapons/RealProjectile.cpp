@@ -6,6 +6,9 @@
 #include "../Math/Utils.h"
 #include "../Math/RealSolver.h"
 #include "../Scenery/RealTargetInterface.h"
+#include "Damageable.h"
+
+bool ARealProjectile::bDrawLine = false;
 
 ARealProjectile::ARealProjectile()
 {
@@ -33,7 +36,7 @@ void ARealProjectile::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	
 	UpdateProjectile(DeltaTime);
-	UpdatePenetrationPotential();
+	ResolveOverlaps();
 	DrawPath();
 }
 
@@ -44,10 +47,20 @@ void ARealProjectile::OnOverlapBegin(UPrimitiveComponent* OverlappedComp,
 	const bool bFromSweep,
 	const FHitResult& OverlapResult)
 {
-	Super::OnOverlapBegin(OverlappedComp, OtherActor, OtherComp, OtherBodyIndex, bFromSweep, OverlapResult);
-
 	if (const auto RealTarget = Cast<IRealTargetInterface>(OtherActor))
+	{
 		OverlapResults.Emplace(RealTarget, OverlapResult);
+		return;
+	}
+	
+	if (Cast<IDamageable>(OtherActor))
+	{
+		FHitResult Hit = OverlapResult;
+		if (!bFromSweep)
+			Hit.ImpactPoint = GetActorLocation();
+		
+		DamageableOverlaps.Emplace(OtherActor, Hit);
+	}
 }
 
 void ARealProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -76,6 +89,51 @@ void ARealProjectile::UpdateProjectile(float DeltaTime)
 		ProjectileMovement->Velocity.Y,
 		ProjectileMovement->Velocity.Z
 	);
+}
+
+void ARealProjectile::ResolveOverlaps()
+{
+	if ((OverlapResults.IsEmpty() && DamageableOverlaps.IsEmpty()) || !ProjectileMovement)
+		return;
+	
+	const FVector ProjLocation = GetActorLocation();
+	const FVector ProjDir = ProjectileMovement->Velocity.GetSafeNormal();
+	const auto DistanceAlongPath = [&](const FHitResult& Hit)
+	{
+		return FVector::DotProduct(Hit.ImpactPoint - ProjLocation, ProjDir);
+	};
+	
+	double ClosestTargetDistance = TNumericLimits<double>::Max();
+	for (const auto& [Target, Hit] : OverlapResults)
+	{
+		if (Target.IsValid())
+			ClosestTargetDistance = FMath::Min(ClosestTargetDistance, DistanceAlongPath(Hit));
+	}
+	
+	TMap<AActor*, TPair<double, FName>> HitsBeforeTarget;
+	for (const auto& [Actor, Hit] : DamageableOverlaps)
+	{
+		if (!Actor.IsValid() || DamagedActors.Contains(Actor))
+			continue;
+		
+		const double Distance = DistanceAlongPath(Hit);
+		if (Distance >= ClosestTargetDistance)
+			continue;
+		
+		const TPair<double, FName>* Existing = HitsBeforeTarget.Find(Actor.Get());
+		if (!Existing || Distance < Existing->Key)
+			HitsBeforeTarget.Add(Actor.Get(), { Distance, Hit.BoneName });
+	}
+	
+	DamageableOverlaps.Empty();
+	
+	for (const auto& [Actor, DistanceAndBone] : HitsBeforeTarget)
+	{
+		if (DamageActor(Actor, DistanceAndBone.Value))
+			DamagedActors.Add(Actor);
+	}
+	
+	UpdatePenetrationPotential();
 }
 
 void ARealProjectile::UpdatePenetrationPotential()
@@ -153,8 +211,9 @@ void ARealProjectile::UpdatePenetrationPotential()
 			.Location = GetActorLocation(),
 			.Direction = ProjDir
 		};
-		const auto [NewKineticEnergy, NewLength] = FRealSolver::Solve(ProjArgs, OverlapResults);
+		const auto [NewKineticEnergy, NewLength, NewLocation] = FRealSolver::Solve(ProjArgs, OverlapResults);
 		Length = NewLength;
+		SetActorLocation(NewLocation);
 		const double NewSpeed = Math::CalcSpeedFromKinEnergy(GetMass(), NewKineticEnergy);
 		ProjectileMovement->Velocity = ProjDir * NewSpeed * 1e2;
 	}
@@ -167,7 +226,7 @@ void ARealProjectile::UpdatePenetrationPotential()
 
 void ARealProjectile::DrawPath()
 {
-	if (!bDrawPath)
+	if (!bDrawLine)
 		return;
 	
 	const FVector CurrentPosition = GetActorLocation();

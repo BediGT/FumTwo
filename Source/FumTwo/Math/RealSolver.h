@@ -36,7 +36,7 @@ struct FProjectileArgs
 class FRealSolver
 { 
 public:
-    static TPair<double, double> Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
+    static TTuple<double, double, FVector> Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults);
     static double CalcPenetrationSpeed(double Speed, double ProjDensity, double ProjYieldStrength, double TargetDensity, double TargetResistance);
     static bool IsRigid(double ProjYieldStrength, double ProjSpeed, IRealTargetInterface* Target);
     static bool IsRigid(double ProjYieldStrength, double ProjSpeed, double TargetYieldStrength, double TargetRigidResistance, double TargetDeformableResistance, double TargetDensity);

@@ -26,14 +26,16 @@ class FUMTWO_API ARealProjectile : public AProjectile, public IRealProjectileInt
 	double Length{};
 	
 	TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>> OverlapResults{};
-
-	UPROPERTY(EditAnywhere, Category = "Debug Options")
-	bool bDrawPath = false;
+	
+	TArray<TPair<TWeakObjectPtr<AActor>, FHitResult>> DamageableOverlaps{};
+	TSet<TWeakObjectPtr<AActor>> DamagedActors{};
 
 	FVector LastPosition{};
 	FString CsvData{};
 
-public:	
+public:
+	static bool bDrawLine;
+	
 	ARealProjectile();
 
 protected:
@@ -66,6 +68,7 @@ public:
 	
 private:
 	void UpdateProjectile(float DeltaTime);
+	void ResolveOverlaps();
 	void UpdatePenetrationPotential();
 	void DrawPath();
 	double GetMass() const;

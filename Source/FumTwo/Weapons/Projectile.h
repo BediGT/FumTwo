@@ -25,8 +25,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	USphereComponent* CollisionSphere = nullptr;
 
-	// Sets collision sphere radius (projectile radius); orientation-independent, so the swept cross-section always equals the caliber
 	void SetCollisionRadius(const double RadiusCm);
+
+	bool DamageActor(AActor* OtherActor, const FName& BoneName) const;
 
 	virtual void BeginPlay() override;
 

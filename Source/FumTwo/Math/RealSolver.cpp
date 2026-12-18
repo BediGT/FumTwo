@@ -6,13 +6,14 @@
 #include <Engine/Engine.h>
 
 
-TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
+TTuple<double, double, FVector> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const TArray<TPair<TWeakInterfacePtr<IRealTargetInterface>, FHitResult>>& OverlapResults)
 {
 	if (OverlapResults.IsEmpty() || ProjArgs.KineticEnergy <= 0.0 || ProjArgs.Radius <= 0.0 || ProjArgs.Length <= 0.0)
-		return { ProjArgs.KineticEnergy, ProjArgs.Length };
+		return { ProjArgs.KineticEnergy, ProjArgs.Length, ProjArgs.Location};
 	
 	double KineticEnergy = ProjArgs.KineticEnergy;
 	double Length = ProjArgs.Length;
+	FVector LastImpactLocation = ProjArgs.Location;
 	
 	for (auto& [Target, OverlapResult] : OverlapResults)
 	{
@@ -20,6 +21,7 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 			continue;
 		
 		const double CurrentSpeed = Math::CalcSpeedFromKinEnergy(Length, ProjArgs.Density, ProjArgs.Radius, KineticEnergy);
+		LastImpactLocation = OverlapResult.Location;
 		
 		auto Transform = Target->GetInstanceTransform(OverlapResult.Item);
 		if (!Transform)
@@ -81,11 +83,11 @@ TPair<double, double> FRealSolver::Solve(const FProjectileArgs& ProjArgs, const 
 			KineticEnergy = Math::CalcKinEnergy(NewLength, ProjArgs.Density, ProjArgs.Radius, NewSpeed);
 		}
 		
-		if (FMath::IsNearlyZero(KineticEnergy) || FMath::IsNearlyZero(Length))
+		if (KineticEnergy < UE_DOUBLE_KINDA_SMALL_NUMBER || Length < UE_DOUBLE_KINDA_SMALL_NUMBER)
 			break;
 	}
 	
-	return { KineticEnergy, Length };
+	return { KineticEnergy, Length, LastImpactLocation };
 }
 
 double FRealSolver::CalcPenetrationSpeed(const double Speed, const double ProjDensity, const double ProjYieldStrength, const double TargetDensity, const double TargetResistance)

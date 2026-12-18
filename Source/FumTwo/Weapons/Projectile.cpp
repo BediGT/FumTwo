@@ -65,12 +65,18 @@ void AProjectile::OnOverlapBegin(UPrimitiveComponent* OverlappedComp,
 	bool bFromSweep,
 	const FHitResult& OverlapResult)
 {
-	IDamageable* DamageableActor = Cast<IDamageable>(OtherActor);
-	if (DamageableActor && DamageDA)
-	{
-		DamageableActor->TakeDamage(*DamageDA, OverlapResult.BoneName);
+	if (DamageActor(OtherActor, OverlapResult.BoneName))
 		Destroy();
-	}
+}
+
+bool AProjectile::DamageActor(AActor* OtherActor, const FName& BoneName) const
+{
+	IDamageable* DamageableActor = Cast<IDamageable>(OtherActor);
+	if (!DamageableActor || !DamageDA)
+		return false;
+
+	DamageableActor->TakeDamage(*DamageDA, BoneName);
+	return true;
 }
 
 void AProjectile::OnHit(

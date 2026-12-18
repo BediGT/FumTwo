@@ -110,7 +110,7 @@ bool FRealSolverSolveRigidEnergyTest::RunTest(const FString& Parameters)
 	const double InitialHP = Target->GetInitialInstanceHP();
 	const double ExpectedLoss = InitialHP * AxialOverlapFraction();
 
-	const auto [NewEnergy, NewLength] = FRealSolver::Solve(Args, MakeOverlap(Target.Get()));
+	const auto [NewEnergy, NewLength, NewLocation] = FRealSolver::Solve(Args, MakeOverlap(Target.Get()));
 
 	TestTrue(TEXT("Projectile has enough energy for this test"), Args.KineticEnergy > ExpectedLoss);
 	TestNearlyEqual(TEXT("Projectile loses exactly the energy removed from the cell"), Args.KineticEnergy - NewEnergy, ExpectedLoss, ExpectedLoss * 1e-6);
@@ -159,7 +159,7 @@ bool FRealSolverSolveBelowCriticalTest::RunTest(const FString& Parameters)
 	const auto ProjMaterial = MakeMaterial(0.03e9, 16e9, 11340.0);
 	const auto Target = MakeSingleCellTarget(TargetMaterial.Get());
 
-	const auto [NewEnergy, NewLength] = FRealSolver::Solve(MakeArgs(ProjMaterial.Get(), 600.0), MakeOverlap(Target.Get()));
+	const auto [NewEnergy, NewLength, NewLocation] = FRealSolver::Solve(MakeArgs(ProjMaterial.Get(), 600.0), MakeOverlap(Target.Get()));
 
 	TestEqual(TEXT("Projectile energy is zero"), NewEnergy, 0.0);
 	TestEqual(TEXT("Cell undamaged"), Target->GetInstanceHP(0).Get(0.0), Target->GetInitialInstanceHP());
@@ -178,7 +178,7 @@ bool FRealSolverSolveDeformableThroughTest::RunTest(const FString& Parameters)
 	const auto Target = MakeSingleCellTarget(TargetMaterial.Get());
 
 	const FProjectileArgs Args = MakeArgs(ProjMaterial.Get(), 1500.0);
-	const auto [NewEnergy, NewLength] = FRealSolver::Solve(Args, MakeOverlap(Target.Get()));
+	const auto [NewEnergy, NewLength, NewLocation] = FRealSolver::Solve(Args, MakeOverlap(Target.Get()));
 
 	const double InitialHP = Target->GetInitialInstanceHP();
 	TestTrue(TEXT("Projectile passes through (energy left)"), NewEnergy > 0.0);
@@ -207,7 +207,7 @@ bool FRealSolverSolveMultiCellRigidTest::RunTest(const FString& Parameters)
 	Args.KineticEnergy = Energy;
 	Args.Speed = Math::CalcSpeedFromKinEnergy(Args.Length, Args.Density, Args.Radius, Energy);
 
-	const auto [NewEnergy, NewLength] = FRealSolver::Solve(Args, MakeRowOverlaps(Target.Get(), 4));
+	const auto [NewEnergy, NewLength, NewLocation] = FRealSolver::Solve(Args, MakeRowOverlaps(Target.Get(), 4));
 
 	TestTrue(TEXT("Projectile stopped"), FMath::IsNearlyZero(NewEnergy, Energy * 1e-9));
 	TestNearlyEqual(TEXT("Cell 0 crossed"), Target->GetInstanceHP(0).Get(0.0), InitialHP - LossPerCell, LossPerCell * 1e-6);
@@ -232,7 +232,7 @@ bool FRealSolverSolveMultiCellDeformableTest::RunTest(const FString& Parameters)
 	Args.Length = 0.025;
 	Args.KineticEnergy = Math::CalcKinEnergy(Args.Length, Args.Density, Args.Radius, 1500.0);
 
-	const auto [NewEnergy, NewLength] = FRealSolver::Solve(Args, MakeRowOverlaps(Target.Get(), 3));
+	const auto [NewEnergy, NewLength, NewLocation] = FRealSolver::Solve(Args, MakeRowOverlaps(Target.Get(), 3));
 
 	const double InitialHP = Target->GetInitialInstanceHP();
 	const double Cell1HP = Target->GetInstanceHP(1).Get(0.0);

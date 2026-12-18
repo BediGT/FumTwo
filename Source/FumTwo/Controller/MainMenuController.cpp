@@ -6,13 +6,8 @@
 
 namespace
 {
-	// Sets every graphics quality option to the lowest level (Low) and saves it
 	void ApplyLowestGraphicsSettings()
 	{
-		// In the editor this would change the editor's own quality settings
-		if (GIsEditor)
-			return;
-
 		UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
 		if (!Settings)
 			return;
@@ -31,8 +26,8 @@ void AMainMenuController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (GIsFirstInstance)
-		ApplyDefaultGraphicsSettings();
+	if (FPlatformProcess::IsFirstInstance())
+		ApplyLowestGraphicsSettings();
 
 	bShowMouseCursor  = true;
 
