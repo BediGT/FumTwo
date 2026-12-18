@@ -61,6 +61,7 @@ protected:
 	static void UnbindWeaponManagerFromHUD(UWeaponManagerComponent* WeaponManager);
 
 	void SetupPawn(APawn* Pawn);
+	void RefreshHUD(APawn* Pawn);
 	void LeavePawn(APawn* Pawn);
 
 	UFUNCTION()
@@ -70,7 +71,8 @@ public:
 	virtual void ZoomIn(float ZoomFov) override;
 	virtual void ResetZoom() override;
 	virtual void SwitchPawn(APawn* NewPawn) override;
-	
+	virtual void OnPawnReady(APawn* ReadyPawn) override;
+
 private:
 	void SwitchInputToGameplay();
 	void SwitchInputToUI();

@@ -21,4 +21,5 @@ public:
 	virtual void ZoomIn(float ZoomFov) = 0;
 	virtual void ResetZoom() = 0;
 	virtual void SwitchPawn(APawn* Pawn) = 0;
+	virtual void OnPawnReady(APawn* Pawn) = 0;
 };
